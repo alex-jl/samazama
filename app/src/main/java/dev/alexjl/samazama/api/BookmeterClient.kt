@@ -3,11 +3,15 @@ package dev.alexjl.samazama.api
 import android.webkit.CookieManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.Cookie
+import okhttp3.CookieJar
+import okhttp3.FormBody
+import okhttp3.HttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.jsoup.Jsoup
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
 
 const val BOOKMETER_BASE_URL = "https://bookmeter.com"
 const val BOOKMETER_LOGIN_URL = "$BOOKMETER_BASE_URL/login"
@@ -24,34 +28,59 @@ private const val ERROR_BODY_LIMIT = 500
 
 class NotLoggedInException(url: String) : IOException("GET $url needs a logged-in session")
 
+/** The login page's web view stores the session cookie, so requests borrow it from there. */
+private object WebViewCookieJar : CookieJar {
+    override fun loadForRequest(url: HttpUrl): List<Cookie> =
+        CookieManager.getInstance().getCookie(url.toString())
+            ?.split(";")
+            ?.mapNotNull { Cookie.parse(url, it.trim()) }
+            .orEmpty()
+
+    override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+        if (cookies.isEmpty()) return
+        CookieManager.getInstance().apply {
+            cookies.forEach { setCookie(url.toString(), it.toString()) }
+            flush()
+        }
+    }
+}
+
+private val client = OkHttpClient.Builder()
+    .cookieJar(WebViewCookieJar)
+    .connectTimeout(10, TimeUnit.SECONDS)
+    .readTimeout(10, TimeUnit.SECONDS)
+    .addInterceptor { chain ->
+        chain.proceed(
+            chain.request().newBuilder()
+                .header("User-Agent", USER_AGENT)
+                .header("Accept-Language", "ja")
+                .build()
+        )
+    }
+    .build()
+
+private val noRedirectClient = client.newBuilder().followRedirects(false).build()
+
 suspend fun fetchBookmeterPage(
     url: String,
     requiresLogin: Boolean = false
 ): String = withContext(Dispatchers.IO) {
-    val connection = openBookmeterConnection(url)
     // Pages that need a login answer anonymous requests with a redirect to the login page.
-    connection.instanceFollowRedirects = !requiresLogin
-    try {
-        if (requiresLogin && connection.responseCode in 300..399) {
+    val caller = if (requiresLogin) noRedirectClient else client
+    caller.newCall(Request.Builder().url(url).build()).execute().use { response ->
+        if (requiresLogin && response.isRedirect) {
             throw NotLoggedInException(url)
         }
-        if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-            throw IOException("GET $url failed with HTTP ${connection.responseCode}")
+        if (response.code != 200) {
+            throw IOException("GET $url failed with HTTP ${response.code}")
         }
-        connection.inputStream.bufferedReader().use { it.readText() }
-    } finally {
-        connection.disconnect()
+        response.body?.string().orEmpty()
     }
 }
 
 suspend fun isLoggedInToBookmeter(): Boolean = withContext(Dispatchers.IO) {
-    val connection = openBookmeterConnection(BOOKMETER_HOME_URL)
-    connection.instanceFollowRedirects = false
-    try {
-        connection.responseCode == HttpURLConnection.HTTP_OK
-    } finally {
-        connection.disconnect()
-    }
+    noRedirectClient.newCall(Request.Builder().url(BOOKMETER_HOME_URL).build()).execute()
+        .use { it.code == 200 }
 }
 
 suspend fun logOutOfBookmeter() {
@@ -89,35 +118,30 @@ internal suspend fun postBookmeterForm(
     ajax: Boolean = false,
     acceptedCodes: IntRange = 200..299
 ): Unit = withContext(Dispatchers.IO) {
-    val body = (fields + ("authenticity_token" to csrfToken))
-        .joinToString("&") { (name, value) ->
-            URLEncoder.encode(name, "UTF-8") + "=" + URLEncoder.encode(value, "UTF-8")
+    val body = FormBody.Builder().apply {
+        (fields + ("authenticity_token" to csrfToken)).forEach { (name, value) -> add(name, value) }
+    }.build()
+    val request = Request.Builder()
+        .url(url)
+        .post(body)
+        .header("Origin", BOOKMETER_BASE_URL)
+        .header("Referer", referer)
+        .apply {
+            if (ajax) {
+                header("Accept", "application/json, text/javascript, */*; q=0.01")
+                header("X-Requested-With", "XMLHttpRequest")
+            }
         }
-        .toByteArray()
-    val connection = openBookmeterConnection(url).apply {
-        requestMethod = "POST"
-        instanceFollowRedirects = false
-        doOutput = true
-        setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-        setRequestProperty("Origin", BOOKMETER_BASE_URL)
-        setRequestProperty("Referer", referer)
-        if (ajax) {
-            setRequestProperty("Accept", "application/json, text/javascript, */*; q=0.01")
-            setRequestProperty("X-Requested-With", "XMLHttpRequest")
-        }
-        setFixedLengthStreamingMode(body.size)
-    }
-    try {
-        connection.outputStream.use { it.write(body) }
-        val code = connection.responseCode
-        if (code !in acceptedCodes) {
-            val response = connection.errorStream?.bufferedReader()?.use { it.readText() }
+        .build()
+    noRedirectClient.newCall(request).execute().use { response ->
+        if (response.code !in acceptedCodes) {
+            val text = response.body?.string()
                 ?.let { if (it.trimStart().startsWith("<")) Jsoup.parse(it).text() else it }
                 ?.take(ERROR_BODY_LIMIT)
-            throw IOException("POST $url failed with HTTP $code" + response?.let { ": $it" }.orEmpty())
+            throw IOException(
+                "POST $url failed with HTTP ${response.code}" + text?.let { ": $it" }.orEmpty()
+            )
         }
-    } finally {
-        connection.disconnect()
     }
 }
 
@@ -127,16 +151,3 @@ private fun clearSessionCookies() {
         flush()
     }
 }
-
-/** The login page's web view stores the session cookie, so requests borrow it from there. */
-private fun openBookmeterConnection(url: String): HttpURLConnection =
-    (URL(url).openConnection() as HttpURLConnection).apply {
-        requestMethod = "GET"
-        connectTimeout = 10_000
-        readTimeout = 10_000
-        setRequestProperty("User-Agent", USER_AGENT)
-        setRequestProperty("Accept-Language", "ja")
-        CookieManager.getInstance().getCookie(BOOKMETER_BASE_URL)?.let {
-            setRequestProperty("Cookie", it)
-        }
-    }
