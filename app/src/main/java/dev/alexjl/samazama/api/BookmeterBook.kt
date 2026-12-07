@@ -35,7 +35,16 @@ suspend fun fetchBookDetails(id: Int): BookDetails = coroutineScope {
         }
     }
     val url = bookUrl(id)
-    parseBookDetails(id, fetchBookmeterPage(url), reviews.await(), stores.await())
+    val html = fetchBookmeterPage(url)
+    // Only a logged-in page names a current user, and the shelves are an extra like the stores.
+    val shelves = Jsoup.parse(html).currentUserId()?.let { userId ->
+        try {
+            fetchBookShelves(userId, id)
+        } catch (e: IOException) {
+            null
+        }
+    }
+    parseBookDetails(id, html, reviews.await(), stores.await(), shelves)
         ?: throw IOException("GET $url returned a page without book details")
 }
 
@@ -67,13 +76,15 @@ fun parseBookDetails(
     id: Int,
     html: String,
     reviews: BookReviewPage = BookReviewPage(),
-    stores: List<BookStore> = emptyList()
+    stores: List<BookStore> = emptyList(),
+    shelves: List<BookShelf>? = null
 ): BookDetails? {
     val document = Jsoup.parse(html)
     val title = document.selectFirst("h1.inner__title")?.text()
         ?.takeIf { it.isNotEmpty() } ?: return null
     val imageUrl = document.selectFirst(".group__image img[src]")?.attr("src")
         ?.takeIf { it.isNotEmpty() } ?: return null
+    val readOnPage = document.selectFirst(".show__content--myreview .read-book") != null
     return BookDetails(
         id = id,
         title = title,
@@ -88,7 +99,12 @@ fun parseBookDetails(
             ?.takeIf { it.isNotEmpty() },
         editions = document.select("li.alternate-bindings-list__item").mapNotNull(::parseEdition),
         reviews = reviews,
-        stores = stores
+        stores = stores,
+        shelves = if (shelves == null && !readOnPage) {
+            null
+        } else {
+            BookShelf.entries.filter { it in shelves.orEmpty() || it == BookShelf.READ && readOnPage }
+        }
     )
 }
 

@@ -180,6 +180,31 @@ class BookmeterBookTest {
         assertEquals(emptyList<BookEdition>(), details.editions)
     }
 
+    @Test
+    fun `does not know the shelves on a logged-out page`() {
+        assertNull(checkNotNull(parseBookDetails(4965689, html)).shelves)
+        assertEquals(
+            emptyList<BookShelf>(),
+            checkNotNull(parseBookDetails(4965689, html, shelves = emptyList())).shelves
+        )
+    }
+
+    @Test
+    fun `counts the book as read when the page shows your own read entry`() {
+        val read = html + "<div class=\"show__content show__content--myreview\">" +
+                "<div class=\"books read-book\"><div class=\"read-book__username\">" +
+                "<a href=\"/users/123456\">本の虫</a></div>" +
+                "<div class=\"read-book__date\">2024/02/21</div></div></div>"
+
+        assertEquals(listOf(BookShelf.READ), checkNotNull(parseBookDetails(4965689, read)).shelves)
+        assertEquals(
+            listOf(BookShelf.READ, BookShelf.READING),
+            checkNotNull(
+                parseBookDetails(4965689, read, shelves = listOf(BookShelf.READING, BookShelf.READ))
+            ).shelves
+        )
+    }
+
     private fun fixture(name: String): String =
         checkNotNull(javaClass.getResourceAsStream(name)) {
             "missing test fixture"

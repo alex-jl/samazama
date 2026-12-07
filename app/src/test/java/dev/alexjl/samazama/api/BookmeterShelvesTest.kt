@@ -68,6 +68,28 @@ class BookmeterShelvesTest {
     }
 
     @Test
+    fun `reads which shelves a book is on`() {
+        assertEquals(
+            listOf(BookShelf.READ, BookShelf.WISH),
+            parseBookShelves(
+                "{\"20248400\":{\"read_book_id\":119112212,\"reading_book_id\":null," +
+                        "\"stacked_book_id\":null,\"wish_book_id\":42}}",
+                20248400
+            )
+        )
+        assertEquals(emptyList<BookShelf>(), parseBookShelves("{\"20248400\":{}}", 20248400))
+        assertEquals(emptyList<BookShelf>(), parseBookShelves("{}", 20248400))
+    }
+
+    @Test
+    fun `builds the book status URL from the user and book`() {
+        assertEquals(
+            "https://bookmeter.com/users/123456/books.json?book_ids=%5B20248400%5D",
+            bookShelvesUrl(123456, 20248400)
+        )
+    }
+
+    @Test
     fun `builds the shelf URL from the user, shelf and page`() {
         assertEquals("https://bookmeter.com/users/123456/books/read?page=1", shelfUrl(123456, BookShelf.READ))
         assertEquals("https://bookmeter.com/users/123456/books/wish?page=3", shelfUrl(123456, BookShelf.WISH, page = 3))

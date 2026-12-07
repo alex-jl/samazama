@@ -15,8 +15,7 @@ suspend fun fetchUserProfile(): UserProfile =
 
 fun parseUserProfile(html: String): UserProfile? {
     val document = Jsoup.parse(html)
-    val user = document.selectFirst("meta[name=current_user]")?.attr("content")
-        ?.let(::parseCurrentUser) ?: return null
+    val user = document.currentUser() ?: return null
     val id = user.optInt("id").takeIf { it > 0 } ?: return null
     val image = user.optString("image").ifBlank { DEFAULT_PROFILE_IMAGE_URL }
     return UserProfile(
@@ -29,6 +28,11 @@ fun parseUserProfile(html: String): UserProfile? {
         wishCount = document.bookCount("wish")
     )
 }
+
+internal fun Document.currentUser(): JSONObject? =
+    selectFirst("meta[name=current_user]")?.attr("content")?.let(::parseCurrentUser)
+
+internal fun Document.currentUserId(): Int? = currentUser()?.optInt("id")?.takeIf { it > 0 }
 
 /** JSON such as `{"user":{"id":1,"path":"/users/1","name":"…","image":"https://…"}}`. */
 private fun parseCurrentUser(json: String): JSONObject? =

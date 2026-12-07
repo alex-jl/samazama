@@ -1,5 +1,7 @@
 package dev.alexjl.samazama.data
 
+import dev.alexjl.samazama.api.BookShelf
+
 data class BookDetails(
     val id: Int,
     val title: String,
@@ -13,7 +15,8 @@ data class BookDetails(
     val trialUrl: String? = null,
     val editions: List<BookEdition> = emptyList(),
     val reviews: BookReviewPage = BookReviewPage(),
-    val stores: List<BookStore> = emptyList()
+    val stores: List<BookStore> = emptyList(),
+    val shelves: List<BookShelf>? = null
 )
 
 data class BookStore(
@@ -67,6 +70,7 @@ val sampleBookDetails = BookDetails(
         BookEdition(4965693, "文庫", "講談社", registrationCount = 9027),
         BookEdition(550290, "新書", "講談社", registrationCount = 695),
     ),
+    shelves = listOf(BookShelf.READ),
     reviews = BookReviewPage(
         reviews = listOf(
             BookReview(

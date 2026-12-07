@@ -22,16 +22,26 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Comment
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
@@ -60,10 +71,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.alexjl.samazama.R
+import dev.alexjl.samazama.api.BookShelf
 import dev.alexjl.samazama.data.BookDetails
 import dev.alexjl.samazama.data.BookEdition
 import dev.alexjl.samazama.data.BookReview
 import dev.alexjl.samazama.data.sampleBookDetails
+import dev.alexjl.samazama.ui.icons.bookmarks
 import dev.alexjl.samazama.ui.icons.category
 import dev.alexjl.samazama.ui.icons.enterprise
 import dev.alexjl.samazama.ui.icons.open_in_new
@@ -188,74 +201,135 @@ private fun BookHeader(
     onAuthorClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(modifier = modifier.padding(EdgePadding)) {
-        AsyncImage(
-            model = details.imageUrl,
-            contentDescription = "Cover image for " + details.title,
-            modifier = Modifier
-                .size(width = 96.dp, height = 144.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentScale = ContentScale.Crop
-        )
-        Column(modifier = Modifier.padding(start = 16.dp)) {
-            val suffixStart = IMPRINT_SUFFIX.find(details.title)?.range?.first
-            Text(
-                text = if (suffixStart != null) details.title.substring(0, suffixStart) else details.title,
-                style = MaterialTheme.typography.titleLarge
+    Column(modifier = modifier.padding(EdgePadding)) {
+        Row {
+            AsyncImage(
+                model = details.imageUrl,
+                contentDescription = "Cover image for " + details.title,
+                modifier = Modifier
+                    .size(width = 96.dp, height = 144.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentScale = ContentScale.Crop
             )
-            if (suffixStart != null) {
+            Column(modifier = Modifier.padding(start = 16.dp)) {
+                val suffixStart = IMPRINT_SUFFIX.find(details.title)?.range?.first
                 Text(
-                    text = details.title.substring(suffixStart).trim(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall
+                    text = if (suffixStart != null) details.title.substring(0, suffixStart) else details.title,
+                    style = MaterialTheme.typography.titleLarge
                 )
-            }
-            val authors = details.author.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-            if (authors.isNotEmpty()) {
-                FlowRow(
-                    modifier = Modifier.padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    authors.forEach { author ->
-                        Text(
-                            text = author,
-                            modifier = Modifier.clickable(
-                                onClickLabel = stringResource(R.string.view_author),
-                                onClick = { onAuthorClick(author) }
-                            ),
-                            color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                    }
-                }
-            }
-            FlowRow(
-                modifier = Modifier.padding(top = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (details.format != null) {
-                    InfoChip(details.format, icon = category)
-                }
-                if (details.publisher != null) {
-                    InfoChip(details.publisher, icon = enterprise)
-                }
-                if (details.pageCount != null && details.pageCount > 0) {
-                    InfoChip(
-                        text = pluralStringResource(
-                            R.plurals.page_count,
-                            details.pageCount,
-                            details.pageCount
-                        ),
-                        icon = two_pager
+                if (suffixStart != null) {
+                    Text(
+                        text = details.title.substring(suffixStart).trim(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
-                if (details.registrationCount != null) {
-                    RegistrationChip(count = details.registrationCount)
+                val authors = details.author.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                if (authors.isNotEmpty()) {
+                    FlowRow(
+                        modifier = Modifier.padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        authors.forEach { author ->
+                            Text(
+                                text = author,
+                                modifier = Modifier.clickable(
+                                    onClickLabel = stringResource(R.string.view_author),
+                                    onClick = { onAuthorClick(author) }
+                                ),
+                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                        }
+                    }
+                }
+                if (details.shelves != null) {
+                    ShelfButton(details.shelves, modifier = Modifier.padding(top = 8.dp))
                 }
             }
         }
+        FlowRow(
+            modifier = Modifier.padding(top = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (details.format != null) {
+                InfoChip(details.format, icon = category)
+            }
+            if (details.publisher != null) {
+                InfoChip(details.publisher, icon = enterprise)
+            }
+            if (details.pageCount != null && details.pageCount > 0) {
+                InfoChip(
+                    text = pluralStringResource(
+                        R.plurals.page_count,
+                        details.pageCount,
+                        details.pageCount
+                    ),
+                    icon = two_pager
+                )
+            }
+            if (details.registrationCount != null) {
+                RegistrationChip(count = details.registrationCount)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ShelfButton(shelves: List<BookShelf>, modifier: Modifier = Modifier) {
+    var showSheet by rememberSaveable { mutableStateOf(false) }
+
+    FilterChip(
+        selected = shelves.isNotEmpty(),
+        onClick = { showSheet = true },
+        label = {
+            Text(
+                if (shelves.isEmpty()) {
+                    stringResource(R.string.add_to_shelf)
+                } else {
+                    shelves.map { stringResource(it.labelRes) }.joinToString(" · ")
+                }
+            )
+        },
+        modifier = modifier,
+        leadingIcon = {
+            Icon(
+                imageVector = if (shelves.isEmpty()) bookmarks else Icons.Filled.Check,
+                contentDescription = null,
+                modifier = Modifier.size(FilterChipDefaults.IconSize)
+            )
+        },
+        trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) }
+    )
+    if (showSheet) {
+        ModalBottomSheet(onDismissRequest = { showSheet = false }) {
+            ShelfSheetContent(shelves)
+        }
+    }
+}
+
+@Composable
+private fun ShelfSheetContent(shelves: List<BookShelf>) {
+    Column(modifier = Modifier.padding(bottom = 16.dp)) {
+        SectionHeader(stringResource(R.string.your_shelves))
+        Column(modifier = Modifier.selectableGroup()) {
+            BookShelf.entries.forEach { shelf ->
+                ListItem(
+                    headlineContent = { Text(stringResource(shelf.labelRes)) },
+                    leadingContent = { RadioButton(selected = shelf in shelves, onClick = null) },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                )
+            }
+        }
+        Text(
+            text = stringResource(R.string.shelves_read_only),
+            modifier = Modifier.padding(horizontal = EdgePadding, vertical = 8.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall
+        )
     }
 }
 
