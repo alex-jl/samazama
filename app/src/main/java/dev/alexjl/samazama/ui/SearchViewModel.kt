@@ -7,25 +7,21 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.alexjl.samazama.api.searchBooks
-import dev.alexjl.samazama.data.BookPage
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 
 class SearchViewModel(private val savedState: SavedStateHandle) : ViewModel() {
     var query by mutableStateOf(savedState.get<String>(QUERY_KEY).orEmpty())
         private set
     var keyword by mutableStateOf(savedState.get<String>(KEYWORD_KEY))
         private set
-    var results by mutableStateOf<Result<BookPage>?>(null)
-        private set
-    var refreshing by mutableStateOf(false)
-        private set
 
     private var page = savedState.get<Int>(PAGE_KEY) ?: 1
-    private var loading: Job? = null
+
+    val results = Loadable(viewModelScope, "SearchViewModel", "Failed to search") {
+        searchBooks(checkNotNull(keyword), page)
+    }
 
     init {
-        load()
+        if (keyword != null) results.load()
     }
 
     fun updateQuery(query: String) {
@@ -43,25 +39,7 @@ class SearchViewModel(private val savedState: SavedStateHandle) : ViewModel() {
     fun goToPage(page: Int) {
         this.page = page
         savedState[PAGE_KEY] = page
-        load()
-    }
-
-    fun retry() = load()
-
-    fun refresh() = load(refresh = true)
-
-    private fun load(refresh: Boolean = false) {
-        val keyword = keyword ?: return
-        loading?.cancel()
-        if (!refresh) results = null
-        refreshing = refresh
-        loading = viewModelScope.launch {
-            val result = loadResult("SearchViewModel", "Failed to search") {
-                searchBooks(keyword, page)
-            }
-            results = results.refreshedWith(result)
-            refreshing = false
-        }
+        results.load()
     }
 
     private companion object {

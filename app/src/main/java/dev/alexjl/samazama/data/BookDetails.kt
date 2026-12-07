@@ -1,7 +1,5 @@
 package dev.alexjl.samazama.data
 
-import dev.alexjl.samazama.api.BookShelf
-
 data class BookDetails(
     val id: Int,
     val title: String,
@@ -35,8 +33,9 @@ data class BookReviewPage(
     val reviews: List<BookReview> = emptyList(),
     val offset: Int = 0,
     val totalCount: Int = 0
-) {
-    val hasNextPage: Boolean get() = offset + reviews.size < totalCount
+) : Page<BookReview> {
+    override val items: List<BookReview> get() = reviews
+    override val hasNextPage: Boolean get() = offset + reviews.size < totalCount
 }
 
 data class BookReview(

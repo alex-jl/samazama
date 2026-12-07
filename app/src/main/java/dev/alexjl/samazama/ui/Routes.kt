@@ -1,6 +1,6 @@
 package dev.alexjl.samazama.ui
 
-import dev.alexjl.samazama.api.BookShelf
+import dev.alexjl.samazama.data.BookShelf
 import kotlinx.serialization.Serializable
 
 @Serializable

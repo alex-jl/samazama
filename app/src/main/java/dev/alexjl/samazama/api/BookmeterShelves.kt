@@ -1,6 +1,7 @@
 package dev.alexjl.samazama.api
 
 import dev.alexjl.samazama.data.BookPage
+import dev.alexjl.samazama.data.BookShelf
 import org.json.JSONException
 import org.json.JSONObject
 import org.jsoup.Jsoup
@@ -8,12 +9,13 @@ import java.io.IOException
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-enum class BookShelf(internal val urlSegment: String) {
-    READ("read"),
-    READING("reading"),
-    STACKED("stacked"),
-    WISH("wish"),
-}
+private val BookShelf.urlSegment: String
+    get() = when (this) {
+        BookShelf.READ -> "read"
+        BookShelf.READING -> "reading"
+        BookShelf.STACKED -> "stacked"
+        BookShelf.WISH -> "wish"
+    }
 
 fun shelfUrl(userId: Int, shelf: BookShelf, page: Int = 1): String =
     "$BOOKMETER_BASE_URL/users/$userId/books/${shelf.urlSegment}?page=$page"

@@ -4,6 +4,7 @@ import dev.alexjl.samazama.data.BookDetails
 import dev.alexjl.samazama.data.BookEdition
 import dev.alexjl.samazama.data.BookReview
 import dev.alexjl.samazama.data.BookReviewPage
+import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.BookStore
 import dev.alexjl.samazama.data.Reviewer
 import kotlinx.coroutines.async

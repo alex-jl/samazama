@@ -33,29 +33,28 @@ fun AuthorDetailsScreen(
     onBookClick: (Book) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val state = viewModel.state
     AppScreen(
         title = stringResource(R.string.author_details),
         onBackClick = onBackClick,
         modifier = modifier,
-        refreshing = state.refreshing,
-        onRefresh = viewModel::refresh
+        refreshing = viewModel.details.refreshing,
+        onRefresh = viewModel.details::refresh
     ) {
-        when (val result = state.details) {
+        when (val result = viewModel.details.result) {
             null -> LoadingScreen(stringResource(R.string.loading_author))
             else -> result.fold(
                 onSuccess = {
                     AuthorDetailsContent(
                         details = it,
-                        state = state,
-                        onLoadMoreBooks = viewModel::loadMoreBooks,
+                        books = viewModel.books.state,
+                        onLoadMoreBooks = viewModel.books::loadMore,
                         onBookClick = onBookClick
                     )
                 },
                 onFailure = {
                     ErrorScreen(
                         message = stringResource(R.string.failed_to_load_author),
-                        onRetry = viewModel::retry
+                        onRetry = viewModel.details::load
                     )
                 }
             )
@@ -66,7 +65,7 @@ fun AuthorDetailsScreen(
 @Composable
 private fun AuthorDetailsContent(
     details: AuthorDetails,
-    state: AuthorDetailsUiState,
+    books: MoreItems<Book>,
     onLoadMoreBooks: () -> Unit,
     onBookClick: (Book) -> Unit,
     modifier: Modifier = Modifier
@@ -107,7 +106,7 @@ private fun AuthorDetailsContent(
                 )
             )
         }
-        if (state.books.isEmpty()) {
+        if (books.items.isEmpty()) {
             item {
                 Text(
                     text = stringResource(R.string.no_results),
@@ -116,14 +115,14 @@ private fun AuthorDetailsContent(
                 )
             }
         }
-        items(state.books, key = { it.id }) { book ->
+        items(books.items, key = { it.id }) { book ->
             BookListEntry(book = book, onClick = { onBookClick(book) })
         }
-        if (state.hasMoreBooks) {
+        if (books.hasMore) {
             item {
                 LoadMoreButton(
-                    loading = state.loadingMoreBooks,
-                    failed = state.loadMoreBooksFailed,
+                    loading = books.loading,
+                    failed = books.failed,
                     onClick = onLoadMoreBooks
                 )
             }
@@ -166,7 +165,7 @@ private fun AuthorDetailsContentPreview() {
     BookPreviewTheme {
         AuthorDetailsContent(
             details = sampleAuthorDetails,
-            state = AuthorDetailsUiState(books = sampleAuthorDetails.books.books, hasMoreBooks = true),
+            books = MoreItems(sampleAuthorDetails.books.books, hasMore = true),
             onLoadMoreBooks = {},
             onBookClick = {}
         )

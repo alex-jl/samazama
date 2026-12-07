@@ -1,6 +1,9 @@
 package dev.alexjl.samazama.api
 
 import dev.alexjl.samazama.data.Book
+import dev.alexjl.samazama.data.BookFormat
+import dev.alexjl.samazama.data.RankingKind
+import dev.alexjl.samazama.data.RankingPeriod
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test

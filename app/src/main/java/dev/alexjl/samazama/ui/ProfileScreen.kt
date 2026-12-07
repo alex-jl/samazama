@@ -29,7 +29,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.alexjl.samazama.R
-import dev.alexjl.samazama.api.BookShelf
+import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.UserProfile
 import dev.alexjl.samazama.data.sampleUserProfile
 

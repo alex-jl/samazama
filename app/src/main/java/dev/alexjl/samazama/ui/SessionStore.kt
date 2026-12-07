@@ -8,7 +8,6 @@ import dev.alexjl.samazama.api.NotLoggedInException
 import dev.alexjl.samazama.api.fetchUserProfile
 import dev.alexjl.samazama.api.logOutOfBookmeter
 import dev.alexjl.samazama.data.UserProfile
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 
@@ -17,67 +16,49 @@ object SessionStore {
     private const val TAG = "SessionStore"
     private val scope = MainScope()
 
-    var loggedIn by mutableStateOf<Result<Boolean>?>(null)
-        private set
-    var profile by mutableStateOf<UserProfile?>(null)
-        private set
+    private val session = Loadable<UserProfile?>(scope, TAG, "Failed to load profile") {
+        try {
+            fetchUserProfile()
+        } catch (_: NotLoggedInException) {
+            null
+        }
+    }
+
+    val loggedIn: Result<Boolean>? get() = session.result?.map { it != null }
+    val profile: UserProfile? get() = session.result?.getOrNull()
+    val refreshing: Boolean get() = session.refreshing
     var loggingOut by mutableStateOf(false)
         private set
     var logOutFailed by mutableStateOf(false)
         private set
-    var refreshing by mutableStateOf(false)
-        private set
     var shelvesVersion by mutableIntStateOf(0)
         private set
-
-    private var loading: Job? = null
 
     fun onShelvesChanged() {
         shelvesVersion++
         refresh()
     }
 
-    fun loadIfNeeded() {
-        if (loggedIn == null && loading == null) reload()
+    fun loadIfNeeded() = session.loadIfNeeded()
+
+    fun reload() {
+        logOutFailed = false
+        session.load()
     }
 
-    fun reload() = load(refresh = false)
-
-    fun refresh() = load(refresh = true)
-
-    private fun load(refresh: Boolean) {
-        loading?.cancel()
-        if (!refresh) loggedIn = null
-        refreshing = refresh
+    fun refresh() {
         logOutFailed = false
-        loading = scope.launch {
-            val result = loadResult(TAG, "Failed to load profile") { fetchUserProfile() }
-            val failure = result.exceptionOrNull()
-            val status = when {
-                failure == null -> Result.success(true)
-                failure is NotLoggedInException -> Result.success(false)
-                else -> Result.failure(failure)
-            }
-            if (status.isSuccess || loggedIn?.isSuccess != true) {
-                profile = result.getOrNull()
-                loggedIn = status
-            }
-            refreshing = false
-        }
+        session.refresh()
     }
 
     fun logOut() {
         if (loggingOut) return
-        loading?.cancel()
-        refreshing = false
+        session.cancel()
         loggingOut = true
         logOutFailed = false
         scope.launch {
             loadResult(TAG, "Failed to log out") { logOutOfBookmeter() }
-                .onSuccess {
-                    profile = null
-                    loggedIn = Result.success(false)
-                }
+                .onSuccess { session.set(null) }
                 .onFailure { logOutFailed = true }
             loggingOut = false
         }

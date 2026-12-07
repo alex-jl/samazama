@@ -82,10 +82,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.alexjl.samazama.R
-import dev.alexjl.samazama.api.BookShelf
 import dev.alexjl.samazama.data.BookDetails
 import dev.alexjl.samazama.data.BookEdition
 import dev.alexjl.samazama.data.BookReview
+import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.sampleBookDetails
 import dev.alexjl.samazama.ui.icons.bookmarks
 import dev.alexjl.samazama.ui.icons.category
@@ -112,22 +112,23 @@ fun BookDetailsScreen(
     onAuthorClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val state = viewModel.state
     AppScreen(
         title = stringResource(R.string.book_details),
         onBackClick = onBackClick,
         modifier = modifier,
-        refreshing = state.refreshing,
-        onRefresh = viewModel::refresh
+        refreshing = viewModel.details.refreshing,
+        onRefresh = viewModel.details::refresh
     ) {
-        when (val result = state.details) {
+        when (val result = viewModel.details.result) {
             null -> LoadingScreen(stringResource(R.string.loading_book))
             else -> result.fold(
                 onSuccess = {
                     BookDetailsContent(
                         details = it,
-                        state = state,
-                        onLoadMoreReviews = viewModel::loadMoreReviews,
+                        reviews = viewModel.reviews.state,
+                        movingToShelf = viewModel.movingToShelf,
+                        shelfMoveFailed = viewModel.shelfMoveFailed,
+                        onLoadMoreReviews = viewModel.reviews::loadMore,
                         onMoveToShelf = viewModel::moveToShelf,
                         onEditionClick = onEditionClick,
                         onAuthorClick = onAuthorClick
@@ -136,7 +137,7 @@ fun BookDetailsScreen(
                 onFailure = {
                     ErrorScreen(
                         message = stringResource(R.string.failed_to_load_book),
-                        onRetry = viewModel::retry
+                        onRetry = viewModel.details::load
                     )
                 }
             )
@@ -147,7 +148,9 @@ fun BookDetailsScreen(
 @Composable
 private fun BookDetailsContent(
     details: BookDetails,
-    state: BookDetailsUiState,
+    reviews: MoreItems<BookReview>,
+    movingToShelf: BookShelf?,
+    shelfMoveFailed: Boolean,
     onLoadMoreReviews: () -> Unit,
     onMoveToShelf: (BookShelf, LocalDate?) -> Unit,
     onEditionClick: (Int) -> Unit,
@@ -160,8 +163,8 @@ private fun BookDetailsContent(
         item {
             BookHeader(
                 details = details,
-                movingToShelf = state.movingToShelf,
-                shelfMoveFailed = state.shelfMoveFailed,
+                movingToShelf = movingToShelf,
+                shelfMoveFailed = shelfMoveFailed,
                 onMoveToShelf = onMoveToShelf,
                 onAuthorClick = onAuthorClick
             )
@@ -185,7 +188,7 @@ private fun BookDetailsContent(
                 stringResource(R.string.reviews_with_count, numberFormat.format(reviewCount))
             )
         }
-        if (state.reviews.isEmpty()) {
+        if (reviews.items.isEmpty()) {
             item {
                 Text(
                     text = stringResource(R.string.no_reviews),
@@ -194,14 +197,14 @@ private fun BookDetailsContent(
                 )
             }
         }
-        items(state.reviews, key = { "review-${it.id}" }) { review ->
+        items(reviews.items, key = { "review-${it.id}" }) { review ->
             ReviewEntry(review)
         }
-        if (state.hasMoreReviews) {
+        if (reviews.hasMore) {
             item {
                 LoadMoreButton(
-                    loading = state.loadingMoreReviews,
-                    failed = state.loadMoreReviewsFailed,
+                    loading = reviews.loading,
+                    failed = reviews.failed,
                     onClick = onLoadMoreReviews
                 )
             }
@@ -758,10 +761,9 @@ private fun BookDetailsContentPreview() {
     BookPreviewTheme {
         BookDetailsContent(
             details = sampleBookDetails,
-            state = BookDetailsUiState(
-                reviews = sampleBookDetails.reviews.reviews,
-                hasMoreReviews = true
-            ),
+            reviews = MoreItems(sampleBookDetails.reviews.reviews, hasMore = true),
+            movingToShelf = null,
+            shelfMoveFailed = false,
             onLoadMoreReviews = {},
             onMoveToShelf = { _, _ -> },
             onEditionClick = {},

@@ -2,6 +2,7 @@ package dev.alexjl.samazama.api
 
 import dev.alexjl.samazama.data.Book
 import dev.alexjl.samazama.data.BookPage
+import dev.alexjl.samazama.data.BookShelf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

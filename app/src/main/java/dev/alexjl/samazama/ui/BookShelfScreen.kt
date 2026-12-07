@@ -8,9 +8,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import dev.alexjl.samazama.R
-import dev.alexjl.samazama.api.BookShelf
 import dev.alexjl.samazama.data.Book
 import dev.alexjl.samazama.data.BookPage
+import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.sampleBooks
 
 @Composable
@@ -24,14 +24,14 @@ fun BookShelfScreen(
         title = stringResource(viewModel.shelf.labelRes),
         onBackClick = onBackClick,
         modifier = modifier,
-        refreshing = viewModel.refreshing,
-        onRefresh = viewModel::refresh
+        refreshing = viewModel.books.refreshing,
+        onRefresh = viewModel.books::refresh
     ) {
         BookShelfContent(
-            books = viewModel.books,
+            books = viewModel.books.result,
             onBookClick = onBookClick,
             onPageChange = viewModel::goToPage,
-            onRetry = viewModel::retry
+            onRetry = viewModel.books::load
         )
     }
 }

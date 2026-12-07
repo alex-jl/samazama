@@ -1,27 +1,33 @@
 package dev.alexjl.samazama.api
 
 import dev.alexjl.samazama.data.Book
+import dev.alexjl.samazama.data.BookFormat
+import dev.alexjl.samazama.data.RankingKind
+import dev.alexjl.samazama.data.RankingPeriod
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 
-enum class RankingKind(internal val urlSegment: String) {
-    READ_BOOK("read_book"),
-    WISH_BOOK("wish_book"),
-}
+private val RankingKind.urlSegment: String
+    get() = when (this) {
+        RankingKind.READ_BOOK -> "read_book"
+        RankingKind.WISH_BOOK -> "wish_book"
+    }
 
-enum class BookFormat(internal val urlSegment: String) {
-    BUNKO("bunko"),
-    TANKOUBON("tankoubon"),
-    COMIC("comic"),
-    LIGHT_NOVEL("light_novel"),
-    OTHERS("others"),
-}
+private val BookFormat.urlSegment: String
+    get() = when (this) {
+        BookFormat.BUNKO -> "bunko"
+        BookFormat.TANKOUBON -> "tankoubon"
+        BookFormat.COMIC -> "comic"
+        BookFormat.LIGHT_NOVEL -> "light_novel"
+        BookFormat.OTHERS -> "others"
+    }
 
-enum class RankingPeriod(internal val urlSegment: String) {
-    DAY("day"),
-    WEEK("week"),
-    MONTH("month"),
-}
+private val RankingPeriod.urlSegment: String
+    get() = when (this) {
+        RankingPeriod.DAY -> "day"
+        RankingPeriod.WEEK -> "week"
+        RankingPeriod.MONTH -> "month"
+    }
 
 fun rankingUrl(kind: RankingKind, format: BookFormat, period: RankingPeriod): String =
     "$BOOKMETER_BASE_URL/rankings/latest/${kind.urlSegment}/${format.urlSegment}/${period.urlSegment}"

@@ -6,56 +6,34 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dev.alexjl.samazama.api.BookFormat
-import dev.alexjl.samazama.api.RankingPeriod
 import dev.alexjl.samazama.api.fetchRankings
-import dev.alexjl.samazama.data.Book
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
+import dev.alexjl.samazama.data.BookFormat
+import dev.alexjl.samazama.data.RankingPeriod
 
 class BookRankingViewModel(private val savedState: SavedStateHandle) : ViewModel() {
     var format by mutableStateOf(savedState.get<BookFormat>(FORMAT_KEY) ?: BookFormat.BUNKO)
         private set
     var period by mutableStateOf(savedState.get<RankingPeriod>(PERIOD_KEY) ?: RankingPeriod.MONTH)
         private set
-    var rankings by mutableStateOf<Result<List<Book>>?>(null)
-        private set
-    var refreshing by mutableStateOf(false)
-        private set
 
-    private var loading: Job? = null
+    val rankings = Loadable(viewModelScope, "BookRankingViewModel", "Failed to load rankings") {
+        fetchRankings(format = format, period = period)
+    }
 
     init {
-        load()
+        rankings.load()
     }
 
     fun selectFormat(format: BookFormat) {
         this.format = format
         savedState[FORMAT_KEY] = format
-        load()
+        rankings.load()
     }
 
     fun selectPeriod(period: RankingPeriod) {
         this.period = period
         savedState[PERIOD_KEY] = period
-        load()
-    }
-
-    fun retry() = load()
-
-    fun refresh() = load(refresh = true)
-
-    private fun load(refresh: Boolean = false) {
-        loading?.cancel()
-        if (!refresh) rankings = null
-        refreshing = refresh
-        loading = viewModelScope.launch {
-            val result = loadResult("BookRankingViewModel", "Failed to load rankings") {
-                fetchRankings(format = format, period = period)
-            }
-            rankings = rankings.refreshedWith(result)
-            refreshing = false
-        }
+        rankings.load()
     }
 
     private companion object {

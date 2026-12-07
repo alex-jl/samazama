@@ -26,9 +26,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.alexjl.samazama.R
-import dev.alexjl.samazama.api.BookFormat
-import dev.alexjl.samazama.api.RankingPeriod
 import dev.alexjl.samazama.data.Book
+import dev.alexjl.samazama.data.BookFormat
+import dev.alexjl.samazama.data.RankingPeriod
 import dev.alexjl.samazama.data.sampleBooks
 
 @Composable
@@ -42,8 +42,8 @@ fun BookRankingScreen(
         title = stringResource(R.string.rankings),
         onBackClick = onBackClick,
         modifier = modifier,
-        refreshing = viewModel.refreshing,
-        onRefresh = viewModel::refresh,
+        refreshing = viewModel.rankings.refreshing,
+        onRefresh = viewModel.rankings::refresh,
         topBarSections = {
             RankingFilters(
                 format = viewModel.format,
@@ -54,9 +54,9 @@ fun BookRankingScreen(
         }
     ) {
         BookRankingContent(
-            rankings = viewModel.rankings,
+            rankings = viewModel.rankings.result,
             onBookClick = onBookClick,
-            onRetry = viewModel::retry
+            onRetry = viewModel.rankings::load
         )
     }
 }
