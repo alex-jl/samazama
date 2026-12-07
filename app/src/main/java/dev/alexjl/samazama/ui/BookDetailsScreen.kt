@@ -28,7 +28,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Comment
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.ThumbUp
@@ -89,6 +88,7 @@ import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.sampleBookDetails
 import dev.alexjl.samazama.ui.icons.bookmarks
 import dev.alexjl.samazama.ui.icons.category
+import dev.alexjl.samazama.ui.icons.comment
 import dev.alexjl.samazama.ui.icons.enterprise
 import dev.alexjl.samazama.ui.icons.open_in_new
 import dev.alexjl.samazama.ui.icons.two_pager
@@ -710,11 +710,7 @@ private fun ReviewEntry(review: BookReview, modifier: Modifier = Modifier) {
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 ReviewCount(Icons.Outlined.ThumbUp, review.niceCount, R.plurals.nice_count)
-                ReviewCount(
-                    Icons.AutoMirrored.Outlined.Comment,
-                    review.commentCount,
-                    R.plurals.comment_count
-                )
+                ReviewCount(comment, review.commentCount, R.plurals.comment_count)
             }
         }
         HorizontalDivider(modifier = Modifier.padding(horizontal = EdgePadding))
