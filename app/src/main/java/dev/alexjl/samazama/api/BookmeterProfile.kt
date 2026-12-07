@@ -38,7 +38,7 @@ internal fun Document.currentUserId(): Int? = currentUser()?.optInt("id")?.takeI
 private fun parseCurrentUser(json: String): JSONObject? =
     try {
         JSONObject(json).optJSONObject("user")
-    } catch (e: JSONException) {
+    } catch (_: JSONException) {
         null
     }
 

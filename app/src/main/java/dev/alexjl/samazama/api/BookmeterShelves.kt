@@ -44,18 +44,14 @@ fun shelfRecordUrl(shelf: BookShelf, recordId: Long): String =
 fun addToShelfUrl(userId: Int, shelf: BookShelf): String =
     "$BOOKMETER_BASE_URL/users/$userId/books/${shelf.urlSegment}"
 
-fun addToShelfFields(
-    bookId: Int,
-    shelf: BookShelf,
-    readOn: LocalDate = LocalDate.now()
-): List<Pair<String, String>> =
+fun addToShelfFields(bookId: Int, shelf: BookShelf, readOn: LocalDate?): List<Pair<String, String>> =
     if (shelf == BookShelf.READ) {
-        listOf(
+        listOfNotNull(
             "utf8" to "✓",
             "read_book[book_id]" to bookId.toString(),
             "read_book[is_reviewed]" to "0",
-            "read_book[read_at]" to readOn.format(READ_AT_FORMAT),
-            "read_book[read_at_unknown]" to "0",
+            readOn?.let { "read_book[read_at]" to it.format(READ_AT_FORMAT) },
+            "read_book[read_at_unknown]" to if (readOn == null) "1" else "0",
             "read_book[review]" to "",
             "read_book[review_is_netabare]" to "0",
             "read_book[author_name]" to "",
@@ -65,7 +61,7 @@ fun addToShelfFields(
         listOf("book[book_id]" to bookId.toString())
     }
 
-suspend fun moveBookToShelf(bookId: Int, shelf: BookShelf) {
+suspend fun moveBookToShelf(bookId: Int, shelf: BookShelf, readOn: LocalDate?) {
     val home = fetchBookmeterPage(BOOKMETER_HOME_URL, requiresLogin = true)
     val userId = Jsoup.parse(home).currentUserId()
         ?: throw IOException("GET $BOOKMETER_HOME_URL returned a page without a current user")
@@ -74,7 +70,7 @@ suspend fun moveBookToShelf(bookId: Int, shelf: BookShelf) {
     if (shelf !in fetchShelfRecords(userId, bookId)) {
         postBookmeterForm(
             url = addToShelfUrl(userId, shelf),
-            fields = addToShelfFields(bookId, shelf),
+            fields = addToShelfFields(bookId, shelf, readOn),
             csrfToken = token,
             referer = bookUrl(bookId),
             ajax = true

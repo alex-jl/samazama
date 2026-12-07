@@ -38,6 +38,6 @@ fun parseSearchPage(html: String): BookPage {
 private fun parsePagination(json: String): JSONObject? =
     try {
         JSONObject(json).optJSONObject("pagination")
-    } catch (e: JSONException) {
+    } catch (_: JSONException) {
         null
     }

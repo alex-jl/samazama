@@ -30,7 +30,7 @@ suspend fun fetchBookDetails(id: Int): BookDetails = coroutineScope {
     val stores = async {
         try {
             fetchBookStores(id)
-        } catch (e: IOException) {
+        } catch (_: IOException) {
             emptyList()
         }
     }
@@ -40,7 +40,7 @@ suspend fun fetchBookDetails(id: Int): BookDetails = coroutineScope {
     val shelves = Jsoup.parse(html).currentUserId()?.let { userId ->
         try {
             fetchBookShelves(userId, id)
-        } catch (e: IOException) {
+        } catch (_: IOException) {
             null
         }
     }

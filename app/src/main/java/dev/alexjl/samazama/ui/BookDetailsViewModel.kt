@@ -11,12 +11,12 @@ import dev.alexjl.samazama.api.BookShelf
 import dev.alexjl.samazama.api.fetchBookDetails
 import dev.alexjl.samazama.api.fetchBookReviews
 import dev.alexjl.samazama.api.moveBookToShelf
-import dev.alexjl.samazama.api.shelvesAfterMove
 import dev.alexjl.samazama.data.BookDetails
 import dev.alexjl.samazama.data.BookReview
 import dev.alexjl.samazama.data.BookReviewPage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 data class BookDetailsUiState(
     val details: Result<BookDetails>? = null,
@@ -45,16 +45,14 @@ class BookDetailsViewModel(savedState: SavedStateHandle) : ViewModel() {
 
     fun refresh() = load(refresh = true)
 
-    fun moveToShelf(shelf: BookShelf) {
+    fun moveToShelf(shelf: BookShelf, readOn: LocalDate?) {
         if (state.movingToShelf != null) return
         state = state.copy(movingToShelf = shelf, shelfMoveFailed = false)
         viewModelScope.launch {
-            loadResult(TAG, "Failed to move book to $shelf") { moveBookToShelf(bookId, shelf) }
+            loadResult(TAG, "Failed to move book to $shelf") { moveBookToShelf(bookId, shelf, readOn) }
                 .onSuccess {
                     state = state.copy(
-                        details = state.details?.map { book ->
-                            book.copy(shelves = shelvesAfterMove(book.shelves.orEmpty(), shelf))
-                        }
+                        details = state.details?.map { it.copy(shelves = listOf(shelf)) }
                     )
                     SessionStore.refresh()
                 }

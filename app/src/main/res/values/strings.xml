@@ -67,6 +67,10 @@
     <string name="move_completed_book_message">This removes the book from %1$s, and deletes any reviews and dates you may have set.</string>
     <string name="move">Move</string>
     <string name="cancel">Cancel</string>
+    <string name="date_finished">Date finished</string>
+    <string name="date_unknown">Date unknown</string>
+    <string name="unknown">Unknown</string>
+    <string name="mark_completed">Mark completed</string>
     <string name="profile">Profile</string>
     <string name="awards">Awards</string>
     <string name="books_with_count">Books (%1$s)</string>

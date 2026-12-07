@@ -20,6 +20,7 @@ private const val USER_AGENT = "Samazama/1.0"
 /** Only shown to logged-in users; everyone else is redirected to the login page. */
 const val BOOKMETER_HOME_URL = "$BOOKMETER_BASE_URL/home"
 private const val LOGOUT_URL = "$BOOKMETER_BASE_URL/logout"
+private const val ERROR_BODY_LIMIT = 500
 
 class NotLoggedInException(url: String) : IOException("GET $url needs a logged-in session")
 
@@ -56,21 +57,19 @@ suspend fun isLoggedInToBookmeter(): Boolean = withContext(Dispatchers.IO) {
 suspend fun logOutOfBookmeter() {
     val page = try {
         fetchBookmeterPage(BOOKMETER_HOME_URL, requiresLogin = true)
-    } catch (e: NotLoggedInException) {
+    } catch (_: NotLoggedInException) {
         clearSessionCookies()
         return
     }
     val token = parseCsrfToken(page)
         ?: throw IOException("GET $BOOKMETER_HOME_URL returned a page without a CSRF token")
-    val code = postBookmeterForm(
+    postBookmeterForm(
         url = LOGOUT_URL,
         fields = listOf("_method" to "delete"),
         csrfToken = token,
-        referer = BOOKMETER_HOME_URL
+        referer = BOOKMETER_HOME_URL,
+        acceptedCodes = 200..399
     )
-    if (code !in 200..399) {
-        throw IOException("POST $LOGOUT_URL failed with HTTP $code")
-    }
     clearSessionCookies()
 }
 
@@ -78,14 +77,18 @@ fun parseCsrfToken(html: String): String? =
     Jsoup.parse(html).selectFirst("meta[name=csrf-token]")?.attr("content")
         ?.takeIf { it.isNotEmpty() }
 
-/** Returns the response code without following redirects, which callers judge for themselves. */
+/**
+ * Redirects aren't followed, so a caller that expects one includes 3xx in [acceptedCodes]. [ajax]
+ * sends the request the way the web site's own scripts do, asking for JSON back.
+ */
 internal suspend fun postBookmeterForm(
     url: String,
     fields: List<Pair<String, String>>,
     csrfToken: String,
     referer: String,
-    accept: String? = null
-): Int = withContext(Dispatchers.IO) {
+    ajax: Boolean = false,
+    acceptedCodes: IntRange = 200..299
+): Unit = withContext(Dispatchers.IO) {
     val body = (fields + ("authenticity_token" to csrfToken))
         .joinToString("&") { (name, value) ->
             URLEncoder.encode(name, "UTF-8") + "=" + URLEncoder.encode(value, "UTF-8")
@@ -98,12 +101,21 @@ internal suspend fun postBookmeterForm(
         setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
         setRequestProperty("Origin", BOOKMETER_BASE_URL)
         setRequestProperty("Referer", referer)
-        accept?.let { setRequestProperty("Accept", it) }
+        if (ajax) {
+            setRequestProperty("Accept", "application/json, text/javascript, */*; q=0.01")
+            setRequestProperty("X-Requested-With", "XMLHttpRequest")
+        }
         setFixedLengthStreamingMode(body.size)
     }
     try {
         connection.outputStream.use { it.write(body) }
-        connection.responseCode
+        val code = connection.responseCode
+        if (code !in acceptedCodes) {
+            val response = connection.errorStream?.bufferedReader()?.use { it.readText() }
+                ?.let { if (it.trimStart().startsWith("<")) Jsoup.parse(it).text() else it }
+                ?.take(ERROR_BODY_LIMIT)
+            throw IOException("POST $url failed with HTTP $code" + response?.let { ": $it" }.orEmpty())
+        }
     } finally {
         connection.disconnect()
     }
