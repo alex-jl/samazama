@@ -99,29 +99,25 @@ fun BookDetailsScreen(
     onBackClick: () -> Unit,
     onEditionClick: (Int) -> Unit,
     onAuthorClick: (String) -> Unit,
-    onShelvesChanged: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val state = viewModel.state
     AppScreen(
         title = stringResource(R.string.book_details),
         onBackClick = onBackClick,
         modifier = modifier,
-        refreshing = viewModel.refreshing,
+        refreshing = state.refreshing,
         onRefresh = viewModel::refresh
     ) {
-        when (val result = viewModel.details) {
+        when (val result = state.details) {
             null -> LoadingScreen(stringResource(R.string.loading_book))
             else -> result.fold(
                 onSuccess = {
                     BookDetailsContent(
                         details = it,
-                        reviews = viewModel.reviews,
-                        hasMoreReviews = viewModel.hasMoreReviews,
-                        loadingMoreReviews = viewModel.loadingMoreReviews,
-                        movingToShelf = viewModel.movingToShelf,
-                        shelfMoveFailed = viewModel.shelfMoveFailed,
+                        state = state,
                         onLoadMoreReviews = viewModel::loadMoreReviews,
-                        onMoveToShelf = { viewModel.moveToShelf(it, onShelvesChanged) },
+                        onMoveToShelf = viewModel::moveToShelf,
                         onEditionClick = onEditionClick,
                         onAuthorClick = onAuthorClick
                     )
@@ -140,11 +136,7 @@ fun BookDetailsScreen(
 @Composable
 private fun BookDetailsContent(
     details: BookDetails,
-    reviews: List<BookReview>,
-    hasMoreReviews: Boolean,
-    loadingMoreReviews: Boolean,
-    movingToShelf: BookShelf?,
-    shelfMoveFailed: Boolean,
+    state: BookDetailsUiState,
     onLoadMoreReviews: () -> Unit,
     onMoveToShelf: (BookShelf) -> Unit,
     onEditionClick: (Int) -> Unit,
@@ -157,8 +149,8 @@ private fun BookDetailsContent(
         item {
             BookHeader(
                 details = details,
-                movingToShelf = movingToShelf,
-                shelfMoveFailed = shelfMoveFailed,
+                movingToShelf = state.movingToShelf,
+                shelfMoveFailed = state.shelfMoveFailed,
                 onMoveToShelf = onMoveToShelf,
                 onAuthorClick = onAuthorClick
             )
@@ -182,7 +174,7 @@ private fun BookDetailsContent(
                 stringResource(R.string.reviews_with_count, numberFormat.format(reviewCount))
             )
         }
-        if (reviews.isEmpty()) {
+        if (state.reviews.isEmpty()) {
             item {
                 Text(
                     text = stringResource(R.string.no_reviews),
@@ -191,10 +183,10 @@ private fun BookDetailsContent(
                 )
             }
         }
-        items(reviews, key = { "review-${it.id}" }) { review ->
+        items(state.reviews, key = { "review-${it.id}" }) { review ->
             ReviewEntry(review)
         }
-        if (hasMoreReviews) {
+        if (state.hasMoreReviews) {
             item {
                 Box(
                     modifier = Modifier
@@ -202,7 +194,7 @@ private fun BookDetailsContent(
                         .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (loadingMoreReviews) {
+                    if (state.loadingMoreReviews) {
                         CircularProgressIndicator(modifier = Modifier.size(32.dp))
                     } else {
                         TextButton(onClick = onLoadMoreReviews) {
@@ -621,11 +613,10 @@ private fun BookDetailsContentPreview() {
     BookPreviewTheme {
         BookDetailsContent(
             details = sampleBookDetails,
-            reviews = sampleBookDetails.reviews.reviews,
-            hasMoreReviews = true,
-            loadingMoreReviews = false,
-            movingToShelf = null,
-            shelfMoveFailed = false,
+            state = BookDetailsUiState(
+                reviews = sampleBookDetails.reviews.reviews,
+                hasMoreReviews = true
+            ),
             onLoadMoreReviews = {},
             onMoveToShelf = {},
             onEditionClick = {},

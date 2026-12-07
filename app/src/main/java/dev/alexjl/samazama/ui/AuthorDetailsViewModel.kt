@@ -15,18 +15,18 @@ import dev.alexjl.samazama.data.BookPage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
+data class AuthorDetailsUiState(
+    val details: Result<AuthorDetails>? = null,
+    val books: List<Book> = emptyList(),
+    val hasMoreBooks: Boolean = false,
+    val loadingMoreBooks: Boolean = false,
+    val refreshing: Boolean = false
+)
+
 class AuthorDetailsViewModel(savedState: SavedStateHandle) : ViewModel() {
     private val authorName = savedState.toRoute<AuthorRoute>().name
 
-    var details by mutableStateOf<Result<AuthorDetails>?>(null)
-        private set
-    var books by mutableStateOf(emptyList<Book>())
-        private set
-    var hasMoreBooks by mutableStateOf(false)
-        private set
-    var loadingMoreBooks by mutableStateOf(false)
-        private set
-    var refreshing by mutableStateOf(false)
+    var state by mutableStateOf(AuthorDetailsUiState())
         private set
 
     private var lastBookPage = BookPage()
@@ -38,39 +38,39 @@ class AuthorDetailsViewModel(savedState: SavedStateHandle) : ViewModel() {
 
     fun retry() = load()
 
+    fun refresh() = load(refresh = true)
+
     fun loadMoreBooks() {
-        if (loadingMoreBooks) return
-        loadingMoreBooks = true
+        if (state.loadingMoreBooks) return
+        state = state.copy(loadingMoreBooks = true)
         viewModelScope.launch {
             loadResult(TAG, "Failed to load books") {
                 fetchAuthorBooks(authorName, page = lastBookPage.page + 1)
             }.onSuccess(::addBooks)
-            loadingMoreBooks = false
+            state = state.copy(loadingMoreBooks = false)
         }
     }
 
-    fun refresh() = load(refresh = true)
-
     private fun load(refresh: Boolean = false) {
         loading?.cancel()
-        if (!refresh) details = null
-        refreshing = refresh
+        state = if (refresh) state.copy(refreshing = true) else state.copy(details = null, refreshing = false)
         loading = viewModelScope.launch {
             val result = loadResult(TAG, "Failed to load author") { fetchAuthorDetails(authorName) }
             result.onSuccess {
-                books = emptyList()
+                state = state.copy(books = emptyList())
                 addBooks(it.books)
             }
-            details = details.refreshedWith(result)
-            refreshing = false
+            state = state.copy(details = state.details.refreshedWith(result), refreshing = false)
         }
     }
 
     private fun addBooks(page: BookPage) {
-        val known = books.mapTo(HashSet()) { it.id }
-        books = books + page.books.filter { known.add(it.id) }
+        val known = state.books.mapTo(HashSet()) { it.id }
         lastBookPage = page
-        hasMoreBooks = page.hasNextPage
+        state = state.copy(
+            books = state.books + page.books.filter { known.add(it.id) },
+            hasMoreBooks = page.hasNextPage
+        )
     }
 
     private companion object {

@@ -39,22 +39,21 @@ fun AuthorDetailsScreen(
     onBookClick: (Book) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val state = viewModel.state
     AppScreen(
         title = stringResource(R.string.author_details),
         onBackClick = onBackClick,
         modifier = modifier,
-        refreshing = viewModel.refreshing,
+        refreshing = state.refreshing,
         onRefresh = viewModel::refresh
     ) {
-        when (val result = viewModel.details) {
+        when (val result = state.details) {
             null -> LoadingScreen(stringResource(R.string.loading_author))
             else -> result.fold(
                 onSuccess = {
                     AuthorDetailsContent(
                         details = it,
-                        books = viewModel.books,
-                        hasMoreBooks = viewModel.hasMoreBooks,
-                        loadingMoreBooks = viewModel.loadingMoreBooks,
+                        state = state,
                         onLoadMoreBooks = viewModel::loadMoreBooks,
                         onBookClick = onBookClick
                     )
@@ -73,9 +72,7 @@ fun AuthorDetailsScreen(
 @Composable
 private fun AuthorDetailsContent(
     details: AuthorDetails,
-    books: List<Book>,
-    hasMoreBooks: Boolean,
-    loadingMoreBooks: Boolean,
+    state: AuthorDetailsUiState,
     onLoadMoreBooks: () -> Unit,
     onBookClick: (Book) -> Unit,
     modifier: Modifier = Modifier
@@ -116,7 +113,7 @@ private fun AuthorDetailsContent(
                 )
             )
         }
-        if (books.isEmpty()) {
+        if (state.books.isEmpty()) {
             item {
                 Text(
                     text = stringResource(R.string.no_results),
@@ -125,10 +122,10 @@ private fun AuthorDetailsContent(
                 )
             }
         }
-        items(books, key = { it.id }) { book ->
+        items(state.books, key = { it.id }) { book ->
             BookListEntry(book = book, onClick = { onBookClick(book) })
         }
-        if (hasMoreBooks) {
+        if (state.hasMoreBooks) {
             item {
                 Box(
                     modifier = Modifier
@@ -136,7 +133,7 @@ private fun AuthorDetailsContent(
                         .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (loadingMoreBooks) {
+                    if (state.loadingMoreBooks) {
                         CircularProgressIndicator(modifier = Modifier.size(32.dp))
                     } else {
                         TextButton(onClick = onLoadMoreBooks) {
@@ -184,9 +181,7 @@ private fun AuthorDetailsContentPreview() {
     BookPreviewTheme {
         AuthorDetailsContent(
             details = sampleAuthorDetails,
-            books = sampleAuthorDetails.books.books,
-            hasMoreBooks = true,
-            loadingMoreBooks = false,
+            state = AuthorDetailsUiState(books = sampleAuthorDetails.books.books, hasMoreBooks = true),
             onLoadMoreBooks = {},
             onBookClick = {}
         )

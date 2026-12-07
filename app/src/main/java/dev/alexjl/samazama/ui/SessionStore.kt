@@ -3,16 +3,19 @@ package dev.alexjl.samazama.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import dev.alexjl.samazama.api.NotLoggedInException
 import dev.alexjl.samazama.api.fetchUserProfile
 import dev.alexjl.samazama.api.logOutOfBookmeter
 import dev.alexjl.samazama.data.UserProfile
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 
-class SessionViewModel : ViewModel() {
+/** Shared by every screen, so that changes made on one (such as moving a book) show up on the others. */
+object SessionStore {
+    private const val TAG = "SessionStore"
+    private val scope = MainScope()
+
     var loggedIn by mutableStateOf<Result<Boolean>?>(null)
         private set
     var profile by mutableStateOf<UserProfile?>(null)
@@ -26,8 +29,8 @@ class SessionViewModel : ViewModel() {
 
     private var loading: Job? = null
 
-    init {
-        reload()
+    fun loadIfNeeded() {
+        if (loggedIn == null && loading == null) reload()
     }
 
     fun reload() = load(refresh = false)
@@ -39,10 +42,8 @@ class SessionViewModel : ViewModel() {
         if (!refresh) loggedIn = null
         refreshing = refresh
         logOutFailed = false
-        loading = viewModelScope.launch {
-            val result = loadResult("SessionViewModel", "Failed to load profile") {
-                fetchUserProfile()
-            }
+        loading = scope.launch {
+            val result = loadResult(TAG, "Failed to load profile") { fetchUserProfile() }
             val failure = result.exceptionOrNull()
             val status = when {
                 failure == null -> Result.success(true)
@@ -63,8 +64,8 @@ class SessionViewModel : ViewModel() {
         refreshing = false
         loggingOut = true
         logOutFailed = false
-        viewModelScope.launch {
-            loadResult("SessionViewModel", "Failed to log out") { logOutOfBookmeter() }
+        scope.launch {
+            loadResult(TAG, "Failed to log out") { logOutOfBookmeter() }
                 .onSuccess {
                     profile = null
                     loggedIn = Result.success(false)

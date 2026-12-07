@@ -51,7 +51,7 @@ import dev.alexjl.samazama.ui.ProfileScreen
 import dev.alexjl.samazama.ui.RankingsRoute
 import dev.alexjl.samazama.ui.SearchRoute
 import dev.alexjl.samazama.ui.SearchScreen
-import dev.alexjl.samazama.ui.SessionViewModel
+import dev.alexjl.samazama.ui.SessionStore
 import dev.alexjl.samazama.ui.SettingsRoute
 import dev.alexjl.samazama.ui.SettingsScreen
 import dev.alexjl.samazama.ui.theme.SamazamaTheme
@@ -59,6 +59,7 @@ import dev.alexjl.samazama.ui.theme.SamazamaTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SessionStore.loadIfNeeded()
         setContent {
             val context = LocalContext.current
             var themeMode by remember { mutableStateOf(loadThemeMode(context)) }
@@ -141,16 +142,15 @@ fun MyApp(
             exitTransition = { fadeOut(tween(TRANSITION_MILLIS)) }
         ) {
             composable<HomeRoute> {
-                val session = appScope?.let { viewModel<SessionViewModel>(viewModelStoreOwner = it) }
                 HomeScreen(
-                    loggedIn = if (session != null) session.loggedIn else Result.success(false),
-                    profile = session?.profile,
+                    loggedIn = SessionStore.loggedIn,
+                    profile = SessionStore.profile,
                     onLogInClick = { navController.navigate(LoginRoute) },
-                    refreshing = session?.refreshing == true,
-                    onRefresh = { session?.refresh() },
-                    onRetryProfile = { session?.reload() },
+                    refreshing = SessionStore.refreshing,
+                    onRefresh = SessionStore::refresh,
+                    onRetryProfile = SessionStore::reload,
                     onProfileClick = { openTab(ProfileRoute) },
-                    onShelfClick = { shelf -> session?.profile?.let { openShelf(it.id, shelf) } },
+                    onShelfClick = { shelf -> SessionStore.profile?.let { openShelf(it.id, shelf) } },
                     onRankingsClick = { navController.navigate(RankingsRoute) },
                     onSearchClick = { openTab(SearchRoute) }
                 )
@@ -163,13 +163,10 @@ fun MyApp(
                 )
             }
             composable<ProfileRoute> {
-                val session: SessionViewModel =
-                    viewModel(viewModelStoreOwner = checkNotNull(appScope))
                 ProfileScreen(
-                    session = session,
                     onBackClick = goBack,
                     onLogInClick = { navController.navigate(LoginRoute) },
-                    onShelfClick = { shelf -> session.profile?.let { openShelf(it.id, shelf) } }
+                    onShelfClick = { shelf -> SessionStore.profile?.let { openShelf(it.id, shelf) } }
                 )
             }
             composable<BookShelfRoute> {
@@ -180,12 +177,10 @@ fun MyApp(
                 )
             }
             composable<LoginRoute> {
-                val session: SessionViewModel =
-                    viewModel(viewModelStoreOwner = checkNotNull(appScope))
                 LoginScreen(
                     onBackClick = goBack,
                     onLoggedIn = {
-                        session.reload()
+                        SessionStore.reload()
                         goBack()
                     }
                 )
@@ -198,27 +193,22 @@ fun MyApp(
                 )
             }
             composable<SettingsRoute> {
-                val session: SessionViewModel =
-                    viewModel(viewModelStoreOwner = checkNotNull(appScope))
                 SettingsScreen(
                     themeMode = themeMode,
                     onThemeModeChange = onThemeModeChange,
-                    loggedIn = session.loggedIn?.getOrNull() == true,
-                    loggingOut = session.loggingOut,
-                    logOutFailed = session.logOutFailed,
-                    onLogOutClick = session::logOut,
+                    loggedIn = SessionStore.loggedIn?.getOrNull() == true,
+                    loggingOut = SessionStore.loggingOut,
+                    logOutFailed = SessionStore.logOutFailed,
+                    onLogOutClick = SessionStore::logOut,
                     onBackClick = goBack
                 )
             }
             composable<BookRoute> {
-                val session: SessionViewModel =
-                    viewModel(viewModelStoreOwner = checkNotNull(appScope))
                 BookDetailsScreen(
                     viewModel = viewModel(),
                     onBackClick = goBack,
                     onEditionClick = openBook,
-                    onAuthorClick = openAuthor,
-                    onShelvesChanged = session::refresh
+                    onAuthorClick = openAuthor
                 )
             }
             composable<AuthorRoute> {

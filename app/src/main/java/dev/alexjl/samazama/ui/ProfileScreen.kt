@@ -35,22 +35,21 @@ import dev.alexjl.samazama.data.sampleUserProfile
 
 @Composable
 fun ProfileScreen(
-    session: SessionViewModel,
     onBackClick: () -> Unit,
     onLogInClick: () -> Unit,
     onShelfClick: (BookShelf) -> Unit,
     modifier: Modifier = Modifier
 ) {
     ProfileContent(
-        loggedIn = session.loggedIn,
-        profile = session.profile,
+        loggedIn = SessionStore.loggedIn,
+        profile = SessionStore.profile,
         onBackClick = onBackClick,
         onLogInClick = onLogInClick,
         onShelfClick = onShelfClick,
-        onRetry = session::reload,
+        onRetry = SessionStore::reload,
         modifier = modifier,
-        refreshing = session.refreshing,
-        onRefresh = session::refresh
+        refreshing = SessionStore.refreshing,
+        onRefresh = SessionStore::refresh
     )
 }
 

@@ -18,23 +18,20 @@ import dev.alexjl.samazama.data.BookReviewPage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
+data class BookDetailsUiState(
+    val details: Result<BookDetails>? = null,
+    val reviews: List<BookReview> = emptyList(),
+    val hasMoreReviews: Boolean = false,
+    val loadingMoreReviews: Boolean = false,
+    val movingToShelf: BookShelf? = null,
+    val shelfMoveFailed: Boolean = false,
+    val refreshing: Boolean = false
+)
+
 class BookDetailsViewModel(savedState: SavedStateHandle) : ViewModel() {
     private val bookId = savedState.toRoute<BookRoute>().id
 
-    var details by mutableStateOf<Result<BookDetails>?>(null)
-        private set
-    var reviews by mutableStateOf(emptyList<BookReview>())
-        private set
-    var hasMoreReviews by mutableStateOf(false)
-        private set
-    var loadingMoreReviews by mutableStateOf(false)
-        private set
-
-    var movingToShelf by mutableStateOf<BookShelf?>(null)
-        private set
-    var shelfMoveFailed by mutableStateOf(false)
-        private set
-    var refreshing by mutableStateOf(false)
+    var state by mutableStateOf(BookDetailsUiState())
         private set
 
     private var lastReviewPage = BookReviewPage()
@@ -46,26 +43,29 @@ class BookDetailsViewModel(savedState: SavedStateHandle) : ViewModel() {
 
     fun retry() = load()
 
-    fun moveToShelf(shelf: BookShelf, onMoved: () -> Unit) {
-        if (movingToShelf != null) return
-        movingToShelf = shelf
-        shelfMoveFailed = false
+    fun refresh() = load(refresh = true)
+
+    fun moveToShelf(shelf: BookShelf) {
+        if (state.movingToShelf != null) return
+        state = state.copy(movingToShelf = shelf, shelfMoveFailed = false)
         viewModelScope.launch {
             loadResult(TAG, "Failed to move book to $shelf") { moveBookToShelf(bookId, shelf) }
                 .onSuccess {
-                    details = details?.map { book ->
-                        book.copy(shelves = shelvesAfterMove(book.shelves.orEmpty(), shelf))
-                    }
-                    onMoved()
+                    state = state.copy(
+                        details = state.details?.map { book ->
+                            book.copy(shelves = shelvesAfterMove(book.shelves.orEmpty(), shelf))
+                        }
+                    )
+                    SessionStore.refresh()
                 }
-                .onFailure { shelfMoveFailed = true }
-            movingToShelf = null
+                .onFailure { state = state.copy(shelfMoveFailed = true) }
+            state = state.copy(movingToShelf = null)
         }
     }
 
     fun loadMoreReviews() {
-        if (loadingMoreReviews) return
-        loadingMoreReviews = true
+        if (state.loadingMoreReviews) return
+        state = state.copy(loadingMoreReviews = true)
         viewModelScope.launch {
             loadResult(TAG, "Failed to load reviews") {
                 fetchBookReviews(
@@ -73,32 +73,30 @@ class BookDetailsViewModel(savedState: SavedStateHandle) : ViewModel() {
                     offset = lastReviewPage.offset + lastReviewPage.reviews.size
                 )
             }.onSuccess(::addReviews)
-            loadingMoreReviews = false
+            state = state.copy(loadingMoreReviews = false)
         }
     }
 
-    fun refresh() = load(refresh = true)
-
     private fun load(refresh: Boolean = false) {
         loading?.cancel()
-        if (!refresh) details = null
-        refreshing = refresh
+        state = if (refresh) state.copy(refreshing = true) else state.copy(details = null, refreshing = false)
         loading = viewModelScope.launch {
             val result = loadResult(TAG, "Failed to load book") { fetchBookDetails(bookId) }
             result.onSuccess {
-                reviews = emptyList()
+                state = state.copy(reviews = emptyList())
                 addReviews(it.reviews)
             }
-            details = details.refreshedWith(result)
-            refreshing = false
+            state = state.copy(details = state.details.refreshedWith(result), refreshing = false)
         }
     }
 
     private fun addReviews(page: BookReviewPage) {
-        val known = reviews.mapTo(HashSet()) { it.id }
-        reviews = reviews + page.reviews.filter { known.add(it.id) }
+        val known = state.reviews.mapTo(HashSet()) { it.id }
         lastReviewPage = page
-        hasMoreReviews = page.hasNextPage
+        state = state.copy(
+            reviews = state.reviews + page.reviews.filter { known.add(it.id) },
+            hasMoreReviews = page.hasNextPage
+        )
     }
 
     private companion object {
