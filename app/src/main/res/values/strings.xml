@@ -2,6 +2,7 @@
     <string name="app_name">samazama</string>
     <string name="show_less">Show less</string>
     <string name="show_more">Show more</string>
+    <string name="failed_to_load_more">Unable to load more. Try again.</string>
     <string name="view_book">View book</string>
     <string name="log_in_prompt">Log in to track your own books.</string>
     <string name="loading_profile">Loading profile...</string>

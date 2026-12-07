@@ -199,20 +199,11 @@ private fun BookDetailsContent(
         }
         if (state.hasMoreReviews) {
             item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (state.loadingMoreReviews) {
-                        CircularProgressIndicator(modifier = Modifier.size(32.dp))
-                    } else {
-                        TextButton(onClick = onLoadMoreReviews) {
-                            Text(stringResource(R.string.show_more))
-                        }
-                    }
-                }
+                LoadMoreButton(
+                    loading = state.loadingMoreReviews,
+                    failed = state.loadMoreReviewsFailed,
+                    onClick = onLoadMoreReviews
+                )
             }
         }
     }

@@ -123,7 +123,24 @@ class BookmeterShelvesTest {
         )
         assertEquals(
             listOf("book[book_id]" to "20248400"),
-            addToShelfFields(20248400, BookShelf.WISH)
+            addToShelfFields(20248400, BookShelf.WISH, readOn = null)
+        )
+    }
+
+    @Test
+    fun `leaves out the finished date when it's unknown`() {
+        assertEquals(
+            listOf(
+                "utf8" to "✓",
+                "read_book[book_id]" to "20248400",
+                "read_book[is_reviewed]" to "0",
+                "read_book[read_at_unknown]" to "1",
+                "read_book[review]" to "",
+                "read_book[review_is_netabare]" to "0",
+                "read_book[author_name]" to "",
+                "read_book[page]" to ""
+            ),
+            addToShelfFields(20248400, BookShelf.READ, readOn = null)
         )
     }
 

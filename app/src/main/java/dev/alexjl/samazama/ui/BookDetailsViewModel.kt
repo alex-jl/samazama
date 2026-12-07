@@ -10,6 +10,7 @@ import androidx.navigation.toRoute
 import dev.alexjl.samazama.api.BookShelf
 import dev.alexjl.samazama.api.fetchBookDetails
 import dev.alexjl.samazama.api.fetchBookReviews
+import dev.alexjl.samazama.api.fetchBookShelves
 import dev.alexjl.samazama.api.moveBookToShelf
 import dev.alexjl.samazama.data.BookDetails
 import dev.alexjl.samazama.data.BookReview
@@ -23,6 +24,7 @@ data class BookDetailsUiState(
     val reviews: List<BookReview> = emptyList(),
     val hasMoreReviews: Boolean = false,
     val loadingMoreReviews: Boolean = false,
+    val loadMoreReviewsFailed: Boolean = false,
     val movingToShelf: BookShelf? = null,
     val shelfMoveFailed: Boolean = false,
     val refreshing: Boolean = false
@@ -36,6 +38,7 @@ class BookDetailsViewModel(savedState: SavedStateHandle) : ViewModel() {
 
     private var lastReviewPage = BookReviewPage()
     private var loading: Job? = null
+    private var loadingMore: Job? = null
 
     init {
         load()
@@ -49,29 +52,40 @@ class BookDetailsViewModel(savedState: SavedStateHandle) : ViewModel() {
         if (state.movingToShelf != null) return
         state = state.copy(movingToShelf = shelf, shelfMoveFailed = false)
         viewModelScope.launch {
-            loadResult(TAG, "Failed to move book to $shelf") { moveBookToShelf(bookId, shelf, readOn) }
-                .onSuccess {
-                    state = state.copy(
-                        details = state.details?.map { it.copy(shelves = listOf(shelf)) }
-                    )
-                    SessionStore.refresh()
-                }
-                .onFailure { state = state.copy(shelfMoveFailed = true) }
-            state = state.copy(movingToShelf = null)
+            val moved = loadResult(TAG, "Failed to move book to $shelf") {
+                moveBookToShelf(bookId, shelf, readOn)
+            }
+            // A failed move may have got partway, so the shelves are read back rather than assumed.
+            val shelves = if (moved.isSuccess) listOf(shelf) else fetchCurrentShelves()
+            state = state.copy(
+                details = state.details?.map { details ->
+                    shelves?.let { details.copy(shelves = it) } ?: details
+                },
+                movingToShelf = null,
+                shelfMoveFailed = moved.isFailure
+            )
+            SessionStore.onShelvesChanged()
         }
+    }
+
+    private suspend fun fetchCurrentShelves(): List<BookShelf>? {
+        val userId = SessionStore.profile?.id ?: return null
+        return loadResult(TAG, "Failed to reload shelves") { fetchBookShelves(userId, bookId) }
+            .getOrNull()
     }
 
     fun loadMoreReviews() {
         if (state.loadingMoreReviews) return
-        state = state.copy(loadingMoreReviews = true)
-        viewModelScope.launch {
-            loadResult(TAG, "Failed to load reviews") {
+        state = state.copy(loadingMoreReviews = true, loadMoreReviewsFailed = false)
+        loadingMore = viewModelScope.launch {
+            val result = loadResult(TAG, "Failed to load reviews") {
                 fetchBookReviews(
                     bookId,
                     offset = lastReviewPage.offset + lastReviewPage.reviews.size
                 )
-            }.onSuccess(::addReviews)
-            state = state.copy(loadingMoreReviews = false)
+            }
+            result.onSuccess(::addReviews)
+            state = state.copy(loadingMoreReviews = false, loadMoreReviewsFailed = result.isFailure)
         }
     }
 
@@ -81,7 +95,12 @@ class BookDetailsViewModel(savedState: SavedStateHandle) : ViewModel() {
         loading = viewModelScope.launch {
             val result = loadResult(TAG, "Failed to load book") { fetchBookDetails(bookId) }
             result.onSuccess {
-                state = state.copy(reviews = emptyList())
+                loadingMore?.cancel()
+                state = state.copy(
+                    reviews = emptyList(),
+                    loadingMoreReviews = false,
+                    loadMoreReviewsFailed = false
+                )
                 addReviews(it.reviews)
             }
             state = state.copy(details = state.details.refreshedWith(result), refreshing = false)

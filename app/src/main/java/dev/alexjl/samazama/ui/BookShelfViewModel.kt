@@ -3,6 +3,7 @@ package dev.alexjl.samazama.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -10,6 +11,7 @@ import androidx.navigation.toRoute
 import dev.alexjl.samazama.api.fetchShelf
 import dev.alexjl.samazama.data.BookPage
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 class BookShelfViewModel(private val savedState: SavedStateHandle) : ViewModel() {
@@ -26,6 +28,9 @@ class BookShelfViewModel(private val savedState: SavedStateHandle) : ViewModel()
 
     init {
         load()
+        viewModelScope.launch {
+            snapshotFlow { SessionStore.shelvesVersion }.drop(1).collect { refresh() }
+        }
     }
 
     fun goToPage(page: Int) {

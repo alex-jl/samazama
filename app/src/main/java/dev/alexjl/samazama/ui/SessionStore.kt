@@ -1,6 +1,7 @@
 package dev.alexjl.samazama.ui
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.alexjl.samazama.api.NotLoggedInException
@@ -26,8 +27,15 @@ object SessionStore {
         private set
     var refreshing by mutableStateOf(false)
         private set
+    var shelvesVersion by mutableIntStateOf(0)
+        private set
 
     private var loading: Job? = null
+
+    fun onShelvesChanged() {
+        shelvesVersion++
+        refresh()
+    }
 
     fun loadIfNeeded() {
         if (loggedIn == null && loading == null) reload()

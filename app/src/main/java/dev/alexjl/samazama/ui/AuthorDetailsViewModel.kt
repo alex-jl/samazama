@@ -20,6 +20,7 @@ data class AuthorDetailsUiState(
     val books: List<Book> = emptyList(),
     val hasMoreBooks: Boolean = false,
     val loadingMoreBooks: Boolean = false,
+    val loadMoreBooksFailed: Boolean = false,
     val refreshing: Boolean = false
 )
 
@@ -31,6 +32,7 @@ class AuthorDetailsViewModel(savedState: SavedStateHandle) : ViewModel() {
 
     private var lastBookPage = BookPage()
     private var loading: Job? = null
+    private var loadingMore: Job? = null
 
     init {
         load()
@@ -42,12 +44,13 @@ class AuthorDetailsViewModel(savedState: SavedStateHandle) : ViewModel() {
 
     fun loadMoreBooks() {
         if (state.loadingMoreBooks) return
-        state = state.copy(loadingMoreBooks = true)
-        viewModelScope.launch {
-            loadResult(TAG, "Failed to load books") {
+        state = state.copy(loadingMoreBooks = true, loadMoreBooksFailed = false)
+        loadingMore = viewModelScope.launch {
+            val result = loadResult(TAG, "Failed to load books") {
                 fetchAuthorBooks(authorName, page = lastBookPage.page + 1)
-            }.onSuccess(::addBooks)
-            state = state.copy(loadingMoreBooks = false)
+            }
+            result.onSuccess(::addBooks)
+            state = state.copy(loadingMoreBooks = false, loadMoreBooksFailed = result.isFailure)
         }
     }
 
@@ -57,7 +60,12 @@ class AuthorDetailsViewModel(savedState: SavedStateHandle) : ViewModel() {
         loading = viewModelScope.launch {
             val result = loadResult(TAG, "Failed to load author") { fetchAuthorDetails(authorName) }
             result.onSuccess {
-                state = state.copy(books = emptyList())
+                loadingMore?.cancel()
+                state = state.copy(
+                    books = emptyList(),
+                    loadingMoreBooks = false,
+                    loadMoreBooksFailed = false
+                )
                 addBooks(it.books)
             }
             state = state.copy(details = state.details.refreshedWith(result), refreshing = false)
