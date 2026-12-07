@@ -1,5 +1,6 @@
 package dev.alexjl.samazama
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,12 +63,16 @@ import dev.alexjl.samazama.ui.SearchViewModel
 import dev.alexjl.samazama.ui.SessionStore
 import dev.alexjl.samazama.ui.SettingsRoute
 import dev.alexjl.samazama.ui.SettingsScreen
+import dev.alexjl.samazama.ui.routeForUrl
 import dev.alexjl.samazama.ui.theme.SamazamaTheme
 
 class MainActivity : ComponentActivity() {
+    private var link by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         SessionStore.loadIfNeeded()
+        if (savedInstanceState == null) link = intent?.dataString
         setContent {
             val context = LocalContext.current
             var themeMode by remember { mutableStateOf(loadThemeMode(context)) }
@@ -83,10 +89,17 @@ class MainActivity : ComponentActivity() {
                         themeMode = it
                         saveThemeMode(context, it)
                     },
+                    link = link,
+                    onLinkOpened = { link = null },
                     modifier = Modifier.fillMaxSize()
                 )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        link = intent.dataString
     }
 }
 
@@ -96,6 +109,8 @@ private const val TRANSITION_MILLIS = 200
 fun MyApp(
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
+    link: String?,
+    onLinkOpened: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val navController = rememberNavController()
@@ -121,6 +136,12 @@ fun MyApp(
     val openAuthor = { name: String -> navController.navigate(AuthorRoute(name)) }
     val openShelf = { userId: Int, shelf: BookShelf ->
         navController.navigate(BookShelfRoute(userId, shelf))
+    }
+
+    LaunchedEffect(link) {
+        if (link == null) return@LaunchedEffect
+        routeForUrl(link)?.let { navController.navigate(it) }
+        onLinkOpened()
     }
 
     Scaffold(
@@ -258,6 +279,12 @@ private inline fun <reified T : Any> NavController.isOnBackStack(): Boolean =
 @Composable
 fun MyAppPreview() {
     SamazamaTheme {
-        MyApp(ThemeMode.SYSTEM, onThemeModeChange = {}, modifier = Modifier.fillMaxSize())
+        MyApp(
+            ThemeMode.SYSTEM,
+            onThemeModeChange = {},
+            link = null,
+            onLinkOpened = {},
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }
