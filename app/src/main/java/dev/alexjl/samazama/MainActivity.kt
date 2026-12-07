@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -29,18 +30,23 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.ThemeMode
 import dev.alexjl.samazama.data.loadThemeMode
 import dev.alexjl.samazama.data.saveThemeMode
 import dev.alexjl.samazama.ui.AppNavigationBar
 import dev.alexjl.samazama.ui.AuthorDetailsScreen
+import dev.alexjl.samazama.ui.AuthorDetailsViewModel
 import dev.alexjl.samazama.ui.AuthorRoute
 import dev.alexjl.samazama.ui.BookDetailsScreen
+import dev.alexjl.samazama.ui.BookDetailsViewModel
 import dev.alexjl.samazama.ui.BookRankingScreen
+import dev.alexjl.samazama.ui.BookRankingViewModel
 import dev.alexjl.samazama.ui.BookRoute
 import dev.alexjl.samazama.ui.BookShelfRoute
 import dev.alexjl.samazama.ui.BookShelfScreen
+import dev.alexjl.samazama.ui.BookShelfViewModel
 import dev.alexjl.samazama.ui.HomeRoute
 import dev.alexjl.samazama.ui.HomeScreen
 import dev.alexjl.samazama.ui.LoginRoute
@@ -51,6 +57,7 @@ import dev.alexjl.samazama.ui.ProfileScreen
 import dev.alexjl.samazama.ui.RankingsRoute
 import dev.alexjl.samazama.ui.SearchRoute
 import dev.alexjl.samazama.ui.SearchScreen
+import dev.alexjl.samazama.ui.SearchViewModel
 import dev.alexjl.samazama.ui.SessionStore
 import dev.alexjl.samazama.ui.SettingsRoute
 import dev.alexjl.samazama.ui.SettingsScreen
@@ -157,7 +164,9 @@ fun MyApp(
             }
             composable<RankingsRoute> {
                 BookRankingScreen(
-                    viewModel = viewModel(viewModelStoreOwner = checkNotNull(appScope)),
+                    viewModel = viewModel(viewModelStoreOwner = checkNotNull(appScope)) {
+                        BookRankingViewModel(createSavedStateHandle())
+                    },
                     onBackClick = goBack,
                     onBookClick = { openBook(it.id) }
                 )
@@ -169,9 +178,12 @@ fun MyApp(
                     onShelfClick = { shelf -> SessionStore.profile?.let { openShelf(it.id, shelf) } }
                 )
             }
-            composable<BookShelfRoute> {
+            composable<BookShelfRoute> { entry ->
+                val route = entry.toRoute<BookShelfRoute>()
                 BookShelfScreen(
-                    viewModel = viewModel(),
+                    viewModel = viewModel {
+                        BookShelfViewModel(route.userId, route.shelf, createSavedStateHandle())
+                    },
                     onBackClick = goBack,
                     onBookClick = { openBook(it.id) }
                 )
@@ -187,7 +199,9 @@ fun MyApp(
             }
             composable<SearchRoute> {
                 SearchScreen(
-                    viewModel = viewModel(viewModelStoreOwner = checkNotNull(appScope)),
+                    viewModel = viewModel(viewModelStoreOwner = checkNotNull(appScope)) {
+                        SearchViewModel(createSavedStateHandle())
+                    },
                     onBackClick = goBack,
                     onBookClick = { openBook(it.id) }
                 )
@@ -203,17 +217,19 @@ fun MyApp(
                     onBackClick = goBack
                 )
             }
-            composable<BookRoute> {
+            composable<BookRoute> { entry ->
+                val route = entry.toRoute<BookRoute>()
                 BookDetailsScreen(
-                    viewModel = viewModel(),
+                    viewModel = viewModel { BookDetailsViewModel(route.id) },
                     onBackClick = goBack,
                     onEditionClick = openBook,
                     onAuthorClick = openAuthor
                 )
             }
-            composable<AuthorRoute> {
+            composable<AuthorRoute> { entry ->
+                val route = entry.toRoute<AuthorRoute>()
                 AuthorDetailsScreen(
-                    viewModel = viewModel(),
+                    viewModel = viewModel { AuthorDetailsViewModel(route.name) },
                     onBackClick = goBack,
                     onBookClick = { openBook(it.id) }
                 )

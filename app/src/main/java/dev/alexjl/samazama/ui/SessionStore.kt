@@ -11,8 +11,14 @@ import dev.alexjl.samazama.data.UserProfile
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 
+interface Session {
+    val profile: UserProfile?
+    val shelvesVersion: Int
+    fun onShelvesChanged()
+}
+
 /** Shared by every screen, so that changes made on one (such as moving a book) show up on the others. */
-object SessionStore {
+object SessionStore : Session {
     private const val TAG = "SessionStore"
     private val scope = MainScope()
 
@@ -25,16 +31,16 @@ object SessionStore {
     }
 
     val loggedIn: Result<Boolean>? get() = session.result?.map { it != null }
-    val profile: UserProfile? get() = session.result?.getOrNull()
+    override val profile: UserProfile? get() = session.result?.getOrNull()
     val refreshing: Boolean get() = session.refreshing
     var loggingOut by mutableStateOf(false)
         private set
     var logOutFailed by mutableStateOf(false)
         private set
-    var shelvesVersion by mutableIntStateOf(0)
+    override var shelvesVersion by mutableIntStateOf(0)
         private set
 
-    fun onShelvesChanged() {
+    override fun onShelvesChanged() {
         shelvesVersion++
         refresh()
     }

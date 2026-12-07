@@ -1,0 +1,168 @@
+package dev.alexjl.samazama.ui
+
+import dev.alexjl.samazama.data.BookReviewPage
+import dev.alexjl.samazama.data.BookShelf
+import dev.alexjl.samazama.data.sampleBookDetails
+import dev.alexjl.samazama.data.sampleUserProfile
+import kotlinx.coroutines.CompletableDeferred
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import java.io.IOException
+import java.time.LocalDate
+
+class BookDetailsViewModelTest {
+
+    @get:Rule
+    val mainDispatcher = MainDispatcherRule()
+
+    private val firstReviews = sampleBookDetails.reviews.reviews
+    private val extraReview = firstReviews.first().copy(id = 1, content = "追加")
+
+    @Test
+    fun `loads the book and its first reviews`() {
+        val viewModel = BookDetailsViewModel(
+            bookId = sampleBookDetails.id,
+            session = FakeSession(),
+            fetchDetails = { sampleBookDetails }
+        )
+
+        assertEquals(sampleBookDetails, viewModel.details.result?.getOrNull())
+        assertEquals(firstReviews, viewModel.reviews.state.items)
+        assertTrue(viewModel.reviews.state.hasMore)
+    }
+
+    @Test
+    fun `loads more reviews after the ones already shown, without repeats`() {
+        val offsets = mutableListOf<Int>()
+        val viewModel = BookDetailsViewModel(
+            bookId = sampleBookDetails.id,
+            session = FakeSession(),
+            fetchDetails = { sampleBookDetails },
+            fetchReviews = { _, offset ->
+                offsets += offset
+                BookReviewPage(listOf(firstReviews.last(), extraReview), offset, totalCount = 3)
+            }
+        )
+
+        viewModel.reviews.loadMore()
+
+        assertEquals(listOf(firstReviews.size), offsets)
+        assertEquals(firstReviews + extraReview, viewModel.reviews.state.items)
+        assertFalse(viewModel.reviews.state.hasMore)
+    }
+
+    @Test
+    fun `a failed load more keeps the reviews and reports the failure`() {
+        val viewModel = BookDetailsViewModel(
+            bookId = sampleBookDetails.id,
+            session = FakeSession(),
+            fetchDetails = { sampleBookDetails },
+            fetchReviews = { _, _ -> throw IOException("offline") }
+        )
+
+        viewModel.reviews.loadMore()
+
+        assertEquals(firstReviews, viewModel.reviews.state.items)
+        assertTrue(viewModel.reviews.state.failed)
+        assertFalse(viewModel.reviews.state.loading)
+    }
+
+    @Test
+    fun `a refresh drops a load more that is still in progress`() {
+        val pendingPage = CompletableDeferred<BookReviewPage>()
+        val refreshedReviews = listOf(extraReview)
+        var details = sampleBookDetails
+        val viewModel = BookDetailsViewModel(
+            bookId = sampleBookDetails.id,
+            session = FakeSession(),
+            fetchDetails = { details },
+            fetchReviews = { _, _ -> pendingPage.await() }
+        )
+
+        viewModel.reviews.loadMore()
+        assertTrue(viewModel.reviews.state.loading)
+        details = sampleBookDetails.copy(reviews = BookReviewPage(refreshedReviews, 0, 1))
+        viewModel.details.refresh()
+        pendingPage.complete(BookReviewPage(firstReviews, 2, 4))
+
+        assertEquals(refreshedReviews, viewModel.reviews.state.items)
+        assertFalse(viewModel.reviews.state.loading)
+    }
+
+    @Test
+    fun `a failed refresh keeps the book on screen`() {
+        var fail = false
+        val viewModel = BookDetailsViewModel(
+            bookId = sampleBookDetails.id,
+            session = FakeSession(),
+            fetchDetails = { if (fail) throw IOException("offline") else sampleBookDetails }
+        )
+
+        fail = true
+        viewModel.details.refresh()
+
+        assertEquals(sampleBookDetails, viewModel.details.result?.getOrNull())
+        assertFalse(viewModel.details.refreshing)
+    }
+
+    @Test
+    fun `a move updates the shelves and tells the session`() {
+        val session = FakeSession()
+        var movedBy: Int? = null
+        val viewModel = BookDetailsViewModel(
+            bookId = sampleBookDetails.id,
+            session = session,
+            fetchDetails = { sampleBookDetails },
+            moveBook = { userId, _, _, _ -> movedBy = userId }
+        )
+
+        viewModel.moveToShelf(BookShelf.WISH, readOn = null)
+
+        assertEquals(sampleUserProfile.id, movedBy)
+        assertEquals(listOf(BookShelf.WISH), viewModel.details.result?.getOrNull()?.shelves)
+        assertNull(viewModel.movingToShelf)
+        assertFalse(viewModel.shelfMoveFailed)
+        assertEquals(1, session.shelvesChangedCount)
+    }
+
+    @Test
+    fun `a failed move shows the shelves the book is really on`() {
+        val session = FakeSession()
+        val viewModel = BookDetailsViewModel(
+            bookId = sampleBookDetails.id,
+            session = session,
+            fetchDetails = { sampleBookDetails },
+            fetchShelves = { _, _ -> listOf(BookShelf.READ, BookShelf.WISH) },
+            moveBook = { _, _, _, _ -> throw IOException("offline") }
+        )
+
+        viewModel.moveToShelf(BookShelf.WISH, readOn = LocalDate.of(2026, 12, 1))
+
+        assertEquals(
+            listOf(BookShelf.READ, BookShelf.WISH),
+            viewModel.details.result?.getOrNull()?.shelves
+        )
+        assertTrue(viewModel.shelfMoveFailed)
+        assertNull(viewModel.movingToShelf)
+        assertEquals(1, session.shelvesChangedCount)
+    }
+
+    @Test
+    fun `a failed move keeps the old shelves when they can't be read back`() {
+        val viewModel = BookDetailsViewModel(
+            bookId = sampleBookDetails.id,
+            session = FakeSession(profile = null),
+            fetchDetails = { sampleBookDetails },
+            moveBook = { _, _, _, _ -> throw IOException("offline") }
+        )
+
+        viewModel.moveToShelf(BookShelf.WISH, readOn = null)
+
+        assertEquals(sampleBookDetails.shelves, viewModel.details.result?.getOrNull()?.shelves)
+        assertTrue(viewModel.shelfMoveFailed)
+    }
+}

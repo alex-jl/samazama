@@ -4,25 +4,29 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
 import dev.alexjl.samazama.api.fetchShelf
+import dev.alexjl.samazama.data.BookPage
+import dev.alexjl.samazama.data.BookShelf
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
-class BookShelfViewModel(private val savedState: SavedStateHandle) : ViewModel() {
-    private val route = savedState.toRoute<BookShelfRoute>()
-
-    val shelf = route.shelf
+class BookShelfViewModel(
+    userId: Int,
+    val shelf: BookShelf,
+    private val savedState: SavedStateHandle,
+    session: Session = SessionStore,
+    fetch: suspend (userId: Int, shelf: BookShelf, page: Int) -> BookPage = ::fetchShelf
+) : ViewModel() {
     private var page = savedState.get<Int>(PAGE_KEY) ?: 1
 
     val books = Loadable(viewModelScope, "BookShelfViewModel", "Failed to load shelf") {
-        fetchShelf(route.userId, shelf, page)
+        fetch(userId, shelf, page)
     }
 
     init {
         books.load()
         viewModelScope.launch {
-            snapshotFlow { SessionStore.shelvesVersion }.drop(1).collect { books.refresh() }
+            snapshotFlow { session.shelvesVersion }.drop(1).collect { books.refresh() }
         }
     }
 

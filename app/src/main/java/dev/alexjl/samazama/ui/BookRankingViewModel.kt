@@ -7,17 +7,23 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.alexjl.samazama.api.fetchRankings
+import dev.alexjl.samazama.data.Book
 import dev.alexjl.samazama.data.BookFormat
 import dev.alexjl.samazama.data.RankingPeriod
 
-class BookRankingViewModel(private val savedState: SavedStateHandle) : ViewModel() {
+class BookRankingViewModel(
+    private val savedState: SavedStateHandle,
+    fetch: suspend (BookFormat, RankingPeriod) -> List<Book> = { format, period ->
+        fetchRankings(format = format, period = period)
+    }
+) : ViewModel() {
     var format by mutableStateOf(savedState.get<BookFormat>(FORMAT_KEY) ?: BookFormat.BUNKO)
         private set
     var period by mutableStateOf(savedState.get<RankingPeriod>(PERIOD_KEY) ?: RankingPeriod.MONTH)
         private set
 
     val rankings = Loadable(viewModelScope, "BookRankingViewModel", "Failed to load rankings") {
-        fetchRankings(format = format, period = period)
+        fetch(format, period)
     }
 
     init {

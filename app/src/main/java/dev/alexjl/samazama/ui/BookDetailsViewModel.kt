@@ -3,30 +3,36 @@ package dev.alexjl.samazama.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
 import dev.alexjl.samazama.api.fetchBookDetails
 import dev.alexjl.samazama.api.fetchBookReviews
 import dev.alexjl.samazama.api.fetchBookShelves
 import dev.alexjl.samazama.api.moveBookToShelf
+import dev.alexjl.samazama.data.BookDetails
 import dev.alexjl.samazama.data.BookReview
 import dev.alexjl.samazama.data.BookReviewPage
 import dev.alexjl.samazama.data.BookShelf
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-class BookDetailsViewModel(savedState: SavedStateHandle) : ViewModel() {
-    private val bookId = savedState.toRoute<BookRoute>().id
-
+class BookDetailsViewModel(
+    private val bookId: Int,
+    private val session: Session = SessionStore,
+    fetchDetails: suspend (bookId: Int) -> BookDetails = ::fetchBookDetails,
+    fetchReviews: suspend (bookId: Int, offset: Int) -> BookReviewPage = ::fetchBookReviews,
+    private val fetchShelves: suspend (userId: Int, bookId: Int) -> List<BookShelf> =
+        ::fetchBookShelves,
+    private val moveBook: suspend (userId: Int?, bookId: Int, BookShelf, LocalDate?) -> Unit =
+        ::moveBookToShelf
+) : ViewModel() {
     val reviews = MoreLoader<BookReview, BookReviewPage>(
         viewModelScope,
         TAG,
         "Failed to load reviews",
         key = { it.id }
     ) { last ->
-        fetchBookReviews(bookId, offset = last.offset + last.reviews.size)
+        fetchReviews(bookId, last.offset + last.reviews.size)
     }
     val details = Loadable(
         viewModelScope,
@@ -34,7 +40,7 @@ class BookDetailsViewModel(savedState: SavedStateHandle) : ViewModel() {
         "Failed to load book",
         onLoaded = { reviews.reset(it.reviews) }
     ) {
-        fetchBookDetails(bookId)
+        fetchDetails(bookId)
     }
     var movingToShelf by mutableStateOf<BookShelf?>(null)
         private set
@@ -51,20 +57,20 @@ class BookDetailsViewModel(savedState: SavedStateHandle) : ViewModel() {
         shelfMoveFailed = false
         viewModelScope.launch {
             val moved = loadResult(TAG, "Failed to move book to $shelf") {
-                moveBookToShelf(SessionStore.profile?.id, bookId, shelf, readOn)
+                moveBook(session.profile?.id, bookId, shelf, readOn)
             }
             // A failed move may have got partway, so the shelves are read back rather than assumed.
             val shelves = if (moved.isSuccess) listOf(shelf) else fetchCurrentShelves()
             if (shelves != null) details.update { it.copy(shelves = shelves) }
             movingToShelf = null
             shelfMoveFailed = moved.isFailure
-            SessionStore.onShelvesChanged()
+            session.onShelvesChanged()
         }
     }
 
     private suspend fun fetchCurrentShelves(): List<BookShelf>? {
-        val userId = SessionStore.profile?.id ?: return null
-        return loadResult(TAG, "Failed to reload shelves") { fetchBookShelves(userId, bookId) }
+        val userId = session.profile?.id ?: return null
+        return loadResult(TAG, "Failed to reload shelves") { fetchShelves(userId, bookId) }
             .getOrNull()
     }
 

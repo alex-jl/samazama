@@ -7,8 +7,12 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.alexjl.samazama.api.searchBooks
+import dev.alexjl.samazama.data.BookPage
 
-class SearchViewModel(private val savedState: SavedStateHandle) : ViewModel() {
+class SearchViewModel(
+    private val savedState: SavedStateHandle,
+    search: suspend (keyword: String, page: Int) -> BookPage = ::searchBooks
+) : ViewModel() {
     var query by mutableStateOf(savedState.get<String>(QUERY_KEY).orEmpty())
         private set
     var keyword by mutableStateOf(savedState.get<String>(KEYWORD_KEY))
@@ -17,7 +21,7 @@ class SearchViewModel(private val savedState: SavedStateHandle) : ViewModel() {
     private var page = savedState.get<Int>(PAGE_KEY) ?: 1
 
     val results = Loadable(viewModelScope, "SearchViewModel", "Failed to search") {
-        searchBooks(checkNotNull(keyword), page)
+        search(checkNotNull(keyword), page)
     }
 
     init {
