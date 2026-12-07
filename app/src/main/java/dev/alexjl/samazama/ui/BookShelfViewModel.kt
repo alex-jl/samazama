@@ -18,6 +18,8 @@ class BookShelfViewModel(private val savedState: SavedStateHandle) : ViewModel()
     val shelf = route.shelf
     var books by mutableStateOf<Result<BookPage>?>(null)
         private set
+    var refreshing by mutableStateOf(false)
+        private set
 
     private var page = savedState.get<Int>(PAGE_KEY) ?: 1
     private var loading: Job? = null
@@ -34,13 +36,18 @@ class BookShelfViewModel(private val savedState: SavedStateHandle) : ViewModel()
 
     fun retry() = load()
 
-    private fun load() {
+    fun refresh() = load(refresh = true)
+
+    private fun load(refresh: Boolean = false) {
         loading?.cancel()
-        books = null
+        if (!refresh) books = null
+        refreshing = refresh
         loading = viewModelScope.launch {
-            books = loadResult("BookShelfViewModel", "Failed to load shelf") {
+            val result = loadResult("BookShelfViewModel", "Failed to load shelf") {
                 fetchShelf(route.userId, shelf, page)
             }
+            books = books.refreshedWith(result)
+            refreshing = false
         }
     }
 

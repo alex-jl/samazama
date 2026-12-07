@@ -14,6 +14,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -52,18 +53,31 @@ fun AppTopBar(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AppScreen(
     title: String,
     onBackClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     topBarSections: @Composable ColumnScope.() -> Unit = {},
+    refreshing: Boolean = false,
+    onRefresh: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         AppTopBar(title = title, onBackClick = onBackClick, sections = topBarSections)
-        Box(modifier = Modifier.weight(1f)) {
-            content()
+        if (onRefresh != null) {
+            PullToRefreshBox(
+                isRefreshing = refreshing,
+                onRefresh = onRefresh,
+                modifier = Modifier.weight(1f)
+            ) {
+                content()
+            }
+        } else {
+            Box(modifier = Modifier.weight(1f)) {
+                content()
+            }
         }
     }
 }

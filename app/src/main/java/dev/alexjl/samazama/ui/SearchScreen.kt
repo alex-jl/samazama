@@ -38,6 +38,8 @@ fun SearchScreen(
         title = stringResource(R.string.search),
         onBackClick = onBackClick,
         modifier = modifier,
+        refreshing = viewModel.refreshing,
+        onRefresh = if (viewModel.keyword != null) viewModel::refresh else null,
         topBarSections = {
             SearchField(
                 query = viewModel.query,

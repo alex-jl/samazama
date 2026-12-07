@@ -146,7 +146,9 @@ fun MyApp(
                     loggedIn = if (session != null) session.loggedIn else Result.success(false),
                     profile = session?.profile,
                     onLogInClick = { navController.navigate(LoginRoute) },
-                    onRetryProfile = { session?.refresh() },
+                    refreshing = session?.refreshing == true,
+                    onRefresh = { session?.refresh() },
+                    onRetryProfile = { session?.reload() },
                     onProfileClick = { openTab(ProfileRoute) },
                     onShelfClick = { shelf -> session?.profile?.let { openShelf(it.id, shelf) } },
                     onRankingsClick = { navController.navigate(RankingsRoute) },
@@ -183,7 +185,7 @@ fun MyApp(
                 LoginScreen(
                     onBackClick = goBack,
                     onLoggedIn = {
-                        session.refresh()
+                        session.reload()
                         goBack()
                     }
                 )
@@ -216,7 +218,7 @@ fun MyApp(
                     onBackClick = goBack,
                     onEditionClick = openBook,
                     onAuthorClick = openAuthor,
-                    onShelvesChanged = session::reloadProfile
+                    onShelvesChanged = session::refresh
                 )
             }
             composable<AuthorRoute> {

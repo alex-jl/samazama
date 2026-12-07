@@ -23,7 +23,9 @@ fun BookShelfScreen(
     AppScreen(
         title = stringResource(viewModel.shelf.labelRes),
         onBackClick = onBackClick,
-        modifier = modifier
+        modifier = modifier,
+        refreshing = viewModel.refreshing,
+        onRefresh = viewModel::refresh
     ) {
         BookShelfContent(
             books = viewModel.books,

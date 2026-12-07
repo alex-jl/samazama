@@ -20,6 +20,8 @@ class BookRankingViewModel(private val savedState: SavedStateHandle) : ViewModel
         private set
     var rankings by mutableStateOf<Result<List<Book>>?>(null)
         private set
+    var refreshing by mutableStateOf(false)
+        private set
 
     private var loading: Job? = null
 
@@ -41,13 +43,18 @@ class BookRankingViewModel(private val savedState: SavedStateHandle) : ViewModel
 
     fun retry() = load()
 
-    private fun load() {
+    fun refresh() = load(refresh = true)
+
+    private fun load(refresh: Boolean = false) {
         loading?.cancel()
-        rankings = null
+        if (!refresh) rankings = null
+        refreshing = refresh
         loading = viewModelScope.launch {
-            rankings = loadResult("BookRankingViewModel", "Failed to load rankings") {
+            val result = loadResult("BookRankingViewModel", "Failed to load rankings") {
                 fetchRankings(format = format, period = period)
             }
+            rankings = rankings.refreshedWith(result)
+            refreshing = false
         }
     }
 

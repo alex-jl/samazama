@@ -18,6 +18,8 @@ class SearchViewModel(private val savedState: SavedStateHandle) : ViewModel() {
         private set
     var results by mutableStateOf<Result<BookPage>?>(null)
         private set
+    var refreshing by mutableStateOf(false)
+        private set
 
     private var page = savedState.get<Int>(PAGE_KEY) ?: 1
     private var loading: Job? = null
@@ -46,14 +48,19 @@ class SearchViewModel(private val savedState: SavedStateHandle) : ViewModel() {
 
     fun retry() = load()
 
-    private fun load() {
+    fun refresh() = load(refresh = true)
+
+    private fun load(refresh: Boolean = false) {
         val keyword = keyword ?: return
         loading?.cancel()
-        results = null
+        if (!refresh) results = null
+        refreshing = refresh
         loading = viewModelScope.launch {
-            results = loadResult("SearchViewModel", "Failed to search") {
+            val result = loadResult("SearchViewModel", "Failed to search") {
                 searchBooks(keyword, page)
             }
+            results = results.refreshedWith(result)
+            refreshing = false
         }
     }
 

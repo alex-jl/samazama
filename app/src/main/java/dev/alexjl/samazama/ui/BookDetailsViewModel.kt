@@ -15,6 +15,7 @@ import dev.alexjl.samazama.api.shelvesAfterMove
 import dev.alexjl.samazama.data.BookDetails
 import dev.alexjl.samazama.data.BookReview
 import dev.alexjl.samazama.data.BookReviewPage
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 class BookDetailsViewModel(savedState: SavedStateHandle) : ViewModel() {
@@ -33,8 +34,11 @@ class BookDetailsViewModel(savedState: SavedStateHandle) : ViewModel() {
         private set
     var shelfMoveFailed by mutableStateOf(false)
         private set
+    var refreshing by mutableStateOf(false)
+        private set
 
     private var lastReviewPage = BookReviewPage()
+    private var loading: Job? = null
 
     init {
         load()
@@ -73,15 +77,20 @@ class BookDetailsViewModel(savedState: SavedStateHandle) : ViewModel() {
         }
     }
 
-    private fun load() {
-        details = null
-        viewModelScope.launch {
+    fun refresh() = load(refresh = true)
+
+    private fun load(refresh: Boolean = false) {
+        loading?.cancel()
+        if (!refresh) details = null
+        refreshing = refresh
+        loading = viewModelScope.launch {
             val result = loadResult(TAG, "Failed to load book") { fetchBookDetails(bookId) }
             result.onSuccess {
                 reviews = emptyList()
                 addReviews(it.reviews)
             }
-            details = result
+            details = details.refreshedWith(result)
+            refreshing = false
         }
     }
 

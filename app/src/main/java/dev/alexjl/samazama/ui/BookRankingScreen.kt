@@ -42,6 +42,8 @@ fun BookRankingScreen(
         title = stringResource(R.string.rankings),
         onBackClick = onBackClick,
         modifier = modifier,
+        refreshing = viewModel.refreshing,
+        onRefresh = viewModel::refresh,
         topBarSections = {
             RankingFilters(
                 format = viewModel.format,

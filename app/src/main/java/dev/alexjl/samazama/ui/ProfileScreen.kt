@@ -47,8 +47,10 @@ fun ProfileScreen(
         onBackClick = onBackClick,
         onLogInClick = onLogInClick,
         onShelfClick = onShelfClick,
-        onRetry = session::refresh,
-        modifier = modifier
+        onRetry = session::reload,
+        modifier = modifier,
+        refreshing = session.refreshing,
+        onRefresh = session::refresh
     )
 }
 
@@ -60,11 +62,15 @@ private fun ProfileContent(
     onLogInClick: () -> Unit,
     onShelfClick: (BookShelf) -> Unit,
     onRetry: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    refreshing: Boolean = false,
+    onRefresh: (() -> Unit)? = null
 ) = AppScreen(
     title = stringResource(R.string.profile),
     onBackClick = onBackClick,
-    modifier = modifier
+    modifier = modifier,
+    refreshing = refreshing,
+    onRefresh = onRefresh
 ) {
     when {
         loggedIn == null -> LoadingScreen(stringResource(R.string.checking_login))

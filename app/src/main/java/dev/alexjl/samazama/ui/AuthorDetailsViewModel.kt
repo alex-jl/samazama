@@ -12,6 +12,7 @@ import dev.alexjl.samazama.api.fetchAuthorDetails
 import dev.alexjl.samazama.data.AuthorDetails
 import dev.alexjl.samazama.data.Book
 import dev.alexjl.samazama.data.BookPage
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 class AuthorDetailsViewModel(savedState: SavedStateHandle) : ViewModel() {
@@ -25,8 +26,11 @@ class AuthorDetailsViewModel(savedState: SavedStateHandle) : ViewModel() {
         private set
     var loadingMoreBooks by mutableStateOf(false)
         private set
+    var refreshing by mutableStateOf(false)
+        private set
 
     private var lastBookPage = BookPage()
+    private var loading: Job? = null
 
     init {
         load()
@@ -45,15 +49,20 @@ class AuthorDetailsViewModel(savedState: SavedStateHandle) : ViewModel() {
         }
     }
 
-    private fun load() {
-        details = null
-        viewModelScope.launch {
+    fun refresh() = load(refresh = true)
+
+    private fun load(refresh: Boolean = false) {
+        loading?.cancel()
+        if (!refresh) details = null
+        refreshing = refresh
+        loading = viewModelScope.launch {
             val result = loadResult(TAG, "Failed to load author") { fetchAuthorDetails(authorName) }
             result.onSuccess {
                 books = emptyList()
                 addBooks(it.books)
             }
-            details = result
+            details = details.refreshedWith(result)
+            refreshing = false
         }
     }
 

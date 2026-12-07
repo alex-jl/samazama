@@ -105,7 +105,9 @@ fun BookDetailsScreen(
     AppScreen(
         title = stringResource(R.string.book_details),
         onBackClick = onBackClick,
-        modifier = modifier
+        modifier = modifier,
+        refreshing = viewModel.refreshing,
+        onRefresh = viewModel::refresh
     ) {
         when (val result = viewModel.details) {
             null -> LoadingScreen(stringResource(R.string.loading_book))

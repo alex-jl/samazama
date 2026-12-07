@@ -77,11 +77,15 @@ fun HomeScreen(
     onRetryProfile: () -> Unit,
     onRankingsClick: () -> Unit,
     onSearchClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    refreshing: Boolean = false,
+    onRefresh: (() -> Unit)? = null
 ) = AppScreen(
     title = stringResource(R.string.home),
     onBackClick = null,
-    modifier = modifier
+    modifier = modifier,
+    refreshing = refreshing,
+    onRefresh = onRefresh
 ) {
     val uriHandler = LocalUriHandler.current
 
