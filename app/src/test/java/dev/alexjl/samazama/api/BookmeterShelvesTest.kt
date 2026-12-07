@@ -90,6 +90,27 @@ class BookmeterShelvesTest {
     }
 
     @Test
+    fun `builds the URL for adding a book to a shelf`() {
+        assertEquals(
+            "https://bookmeter.com/users/123456/books/stacked",
+            addToShelfUrl(123456, BookShelf.STACKED)
+        )
+    }
+
+    @Test
+    fun `moving takes the book off the other unread shelves but keeps it as read`() {
+        assertEquals(
+            listOf(BookShelf.WISH),
+            shelvesAfterMove(listOf(BookShelf.READING), BookShelf.WISH)
+        )
+        assertEquals(
+            listOf(BookShelf.READ, BookShelf.READING),
+            shelvesAfterMove(listOf(BookShelf.READ, BookShelf.STACKED), BookShelf.READING)
+        )
+        assertEquals(listOf(BookShelf.STACKED), shelvesAfterMove(emptyList(), BookShelf.STACKED))
+    }
+
+    @Test
     fun `builds the shelf URL from the user, shelf and page`() {
         assertEquals("https://bookmeter.com/users/123456/books/read?page=1", shelfUrl(123456, BookShelf.READ))
         assertEquals("https://bookmeter.com/users/123456/books/wish?page=3", shelfUrl(123456, BookShelf.WISH, page = 3))

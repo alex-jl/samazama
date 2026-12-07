@@ -62,7 +62,15 @@ suspend fun logOutOfBookmeter() {
     }
     val token = parseCsrfToken(page)
         ?: throw IOException("GET $BOOKMETER_HOME_URL returned a page without a CSRF token")
-    postLogout(token)
+    val code = postBookmeterForm(
+        url = LOGOUT_URL,
+        fields = listOf("_method" to "delete"),
+        csrfToken = token,
+        referer = BOOKMETER_HOME_URL
+    )
+    if (code !in 200..399) {
+        throw IOException("POST $LOGOUT_URL failed with HTTP $code")
+    }
     clearSessionCookies()
 }
 
@@ -70,23 +78,32 @@ fun parseCsrfToken(html: String): String? =
     Jsoup.parse(html).selectFirst("meta[name=csrf-token]")?.attr("content")
         ?.takeIf { it.isNotEmpty() }
 
-private suspend fun postLogout(csrfToken: String) = withContext(Dispatchers.IO) {
-    val body = "_method=delete&authenticity_token=${URLEncoder.encode(csrfToken, "UTF-8")}"
+/** Returns the response code without following redirects, which callers judge for themselves. */
+internal suspend fun postBookmeterForm(
+    url: String,
+    fields: List<Pair<String, String>>,
+    csrfToken: String,
+    referer: String,
+    accept: String? = null
+): Int = withContext(Dispatchers.IO) {
+    val body = (fields + ("authenticity_token" to csrfToken))
+        .joinToString("&") { (name, value) ->
+            URLEncoder.encode(name, "UTF-8") + "=" + URLEncoder.encode(value, "UTF-8")
+        }
         .toByteArray()
-    val connection = openBookmeterConnection(LOGOUT_URL).apply {
+    val connection = openBookmeterConnection(url).apply {
         requestMethod = "POST"
         instanceFollowRedirects = false
         doOutput = true
         setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
         setRequestProperty("Origin", BOOKMETER_BASE_URL)
-        setRequestProperty("Referer", BOOKMETER_HOME_URL)
+        setRequestProperty("Referer", referer)
+        accept?.let { setRequestProperty("Accept", it) }
         setFixedLengthStreamingMode(body.size)
     }
     try {
         connection.outputStream.use { it.write(body) }
-        if (connection.responseCode !in 200..399) {
-            throw IOException("POST $LOGOUT_URL failed with HTTP ${connection.responseCode}")
-        }
+        connection.responseCode
     } finally {
         connection.disconnect()
     }

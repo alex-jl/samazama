@@ -209,11 +209,14 @@ fun MyApp(
                 )
             }
             composable<BookRoute> {
+                val session: SessionViewModel =
+                    viewModel(viewModelStoreOwner = checkNotNull(appScope))
                 BookDetailsScreen(
                     viewModel = viewModel(),
                     onBackClick = goBack,
                     onEditionClick = openBook,
-                    onAuthorClick = openAuthor
+                    onAuthorClick = openAuthor,
+                    onShelvesChanged = session::reloadProfile
                 )
             }
             composable<AuthorRoute> {

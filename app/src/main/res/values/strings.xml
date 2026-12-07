@@ -62,7 +62,8 @@
     <string name="view_author">View author</string>
     <string name="add_to_shelf">Add to shelf</string>
     <string name="your_shelves">Your shelves</string>
-    <string name="shelves_read_only">Changing your shelves isn\'t available yet.</string>
+    <string name="marking_read_unavailable">Marking a book as read isn\'t available yet.</string>
+    <string name="failed_to_move_book">Unable to move the book. Try again.</string>
     <string name="profile">Profile</string>
     <string name="awards">Awards</string>
     <string name="books_with_count">Books (%1$s)</string>

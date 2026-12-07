@@ -7,8 +7,11 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import dev.alexjl.samazama.api.BookShelf
 import dev.alexjl.samazama.api.fetchBookDetails
 import dev.alexjl.samazama.api.fetchBookReviews
+import dev.alexjl.samazama.api.moveBookToShelf
+import dev.alexjl.samazama.api.shelvesAfterMove
 import dev.alexjl.samazama.data.BookDetails
 import dev.alexjl.samazama.data.BookReview
 import dev.alexjl.samazama.data.BookReviewPage
@@ -26,6 +29,11 @@ class BookDetailsViewModel(savedState: SavedStateHandle) : ViewModel() {
     var loadingMoreReviews by mutableStateOf(false)
         private set
 
+    var movingToShelf by mutableStateOf<BookShelf?>(null)
+        private set
+    var shelfMoveFailed by mutableStateOf(false)
+        private set
+
     private var lastReviewPage = BookReviewPage()
 
     init {
@@ -33,6 +41,23 @@ class BookDetailsViewModel(savedState: SavedStateHandle) : ViewModel() {
     }
 
     fun retry() = load()
+
+    fun moveToShelf(shelf: BookShelf, onMoved: () -> Unit) {
+        if (movingToShelf != null) return
+        movingToShelf = shelf
+        shelfMoveFailed = false
+        viewModelScope.launch {
+            loadResult(TAG, "Failed to move book to $shelf") { moveBookToShelf(bookId, shelf) }
+                .onSuccess {
+                    details = details?.map { book ->
+                        book.copy(shelves = shelvesAfterMove(book.shelves.orEmpty(), shelf))
+                    }
+                    onMoved()
+                }
+                .onFailure { shelfMoveFailed = true }
+            movingToShelf = null
+        }
+    }
 
     fun loadMoreReviews() {
         if (loadingMoreReviews) return

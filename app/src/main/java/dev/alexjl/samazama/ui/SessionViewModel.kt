@@ -42,6 +42,14 @@ class SessionViewModel : ViewModel() {
         }
     }
 
+    fun reloadProfile() {
+        if (loggedIn?.getOrNull() != true) return
+        viewModelScope.launch {
+            loadResult("SessionViewModel", "Failed to reload profile") { fetchUserProfile() }
+                .onSuccess { profile = it }
+        }
+    }
+
     fun logOut() {
         if (loggingOut) return
         loggingOut = true

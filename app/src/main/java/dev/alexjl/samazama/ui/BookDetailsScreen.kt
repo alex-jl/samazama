@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -59,6 +60,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.AnnotatedString
@@ -72,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.alexjl.samazama.R
 import dev.alexjl.samazama.api.BookShelf
+import dev.alexjl.samazama.api.isMovable
 import dev.alexjl.samazama.data.BookDetails
 import dev.alexjl.samazama.data.BookEdition
 import dev.alexjl.samazama.data.BookReview
@@ -96,6 +99,7 @@ fun BookDetailsScreen(
     onBackClick: () -> Unit,
     onEditionClick: (Int) -> Unit,
     onAuthorClick: (String) -> Unit,
+    onShelvesChanged: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     AppScreen(
@@ -112,7 +116,10 @@ fun BookDetailsScreen(
                         reviews = viewModel.reviews,
                         hasMoreReviews = viewModel.hasMoreReviews,
                         loadingMoreReviews = viewModel.loadingMoreReviews,
+                        movingToShelf = viewModel.movingToShelf,
+                        shelfMoveFailed = viewModel.shelfMoveFailed,
                         onLoadMoreReviews = viewModel::loadMoreReviews,
+                        onMoveToShelf = { viewModel.moveToShelf(it, onShelvesChanged) },
                         onEditionClick = onEditionClick,
                         onAuthorClick = onAuthorClick
                     )
@@ -134,7 +141,10 @@ private fun BookDetailsContent(
     reviews: List<BookReview>,
     hasMoreReviews: Boolean,
     loadingMoreReviews: Boolean,
+    movingToShelf: BookShelf?,
+    shelfMoveFailed: Boolean,
     onLoadMoreReviews: () -> Unit,
+    onMoveToShelf: (BookShelf) -> Unit,
     onEditionClick: (Int) -> Unit,
     onAuthorClick: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -142,7 +152,15 @@ private fun BookDetailsContent(
     val numberFormat = remember { NumberFormat.getIntegerInstance() }
 
     LazyColumn(modifier = modifier.fillMaxSize()) {
-        item { BookHeader(details, onAuthorClick) }
+        item {
+            BookHeader(
+                details = details,
+                movingToShelf = movingToShelf,
+                shelfMoveFailed = shelfMoveFailed,
+                onMoveToShelf = onMoveToShelf,
+                onAuthorClick = onAuthorClick
+            )
+        }
         if (details.editions.isNotEmpty()) {
             item { SectionHeader(stringResource(R.string.other_editions)) }
             item { EditionGrid(details.editions, onEditionClick) }
@@ -198,6 +216,9 @@ private fun BookDetailsContent(
 @Composable
 private fun BookHeader(
     details: BookDetails,
+    movingToShelf: BookShelf?,
+    shelfMoveFailed: Boolean,
+    onMoveToShelf: (BookShelf) -> Unit,
     onAuthorClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -245,7 +266,13 @@ private fun BookHeader(
                     }
                 }
                 if (details.shelves != null) {
-                    ShelfButton(details.shelves, modifier = Modifier.padding(top = 8.dp))
+                    ShelfButton(
+                        shelves = details.shelves,
+                        movingToShelf = movingToShelf,
+                        moveFailed = shelfMoveFailed,
+                        onMoveToShelf = onMoveToShelf,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
                 }
             }
         }
@@ -279,7 +306,13 @@ private fun BookHeader(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ShelfButton(shelves: List<BookShelf>, modifier: Modifier = Modifier) {
+private fun ShelfButton(
+    shelves: List<BookShelf>,
+    movingToShelf: BookShelf?,
+    moveFailed: Boolean,
+    onMoveToShelf: (BookShelf) -> Unit,
+    modifier: Modifier = Modifier
+) {
     var showSheet by rememberSaveable { mutableStateOf(false) }
 
     FilterChip(
@@ -306,30 +339,61 @@ private fun ShelfButton(shelves: List<BookShelf>, modifier: Modifier = Modifier)
     )
     if (showSheet) {
         ModalBottomSheet(onDismissRequest = { showSheet = false }) {
-            ShelfSheetContent(shelves)
+            ShelfSheetContent(shelves, movingToShelf, moveFailed, onMoveToShelf)
         }
     }
 }
 
 @Composable
-private fun ShelfSheetContent(shelves: List<BookShelf>) {
+private fun ShelfSheetContent(
+    shelves: List<BookShelf>,
+    movingToShelf: BookShelf?,
+    moveFailed: Boolean,
+    onMoveToShelf: (BookShelf) -> Unit
+) {
     Column(modifier = Modifier.padding(bottom = 16.dp)) {
         SectionHeader(stringResource(R.string.your_shelves))
         Column(modifier = Modifier.selectableGroup()) {
             BookShelf.entries.forEach { shelf ->
+                val selected = shelf in shelves
                 ListItem(
                     headlineContent = { Text(stringResource(shelf.labelRes)) },
-                    leadingContent = { RadioButton(selected = shelf in shelves, onClick = null) },
+                    modifier = Modifier.selectable(
+                        selected = selected,
+                        enabled = shelf.isMovable && movingToShelf == null,
+                        role = Role.RadioButton,
+                        onClick = { if (!selected) onMoveToShelf(shelf) }
+                    ),
+                    supportingContent = if (!shelf.isMovable) {
+                        { Text(stringResource(R.string.marking_read_unavailable)) }
+                    } else {
+                        null
+                    },
+                    leadingContent = {
+                        if (shelf == movingToShelf) {
+                            Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                            }
+                        } else {
+                            RadioButton(
+                                selected = selected,
+                                onClick = null,
+                                enabled = shelf.isMovable
+                            )
+                        }
+                    },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                 )
             }
         }
-        Text(
-            text = stringResource(R.string.shelves_read_only),
-            modifier = Modifier.padding(horizontal = EdgePadding, vertical = 8.dp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall
-        )
+        if (moveFailed) {
+            Text(
+                text = stringResource(R.string.failed_to_move_book),
+                modifier = Modifier.padding(horizontal = EdgePadding, vertical = 8.dp),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
     }
 }
 
@@ -558,7 +622,10 @@ private fun BookDetailsContentPreview() {
             reviews = sampleBookDetails.reviews.reviews,
             hasMoreReviews = true,
             loadingMoreReviews = false,
+            movingToShelf = null,
+            shelfMoveFailed = false,
             onLoadMoreReviews = {},
+            onMoveToShelf = {},
             onEditionClick = {},
             onAuthorClick = {}
         )

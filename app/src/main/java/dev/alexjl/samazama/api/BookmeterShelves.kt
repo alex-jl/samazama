@@ -37,6 +37,37 @@ fun parseBookShelves(json: String, bookId: Int): List<BookShelf> {
     return BookShelf.entries.filter { !status.isNull("${it.urlSegment}_book_id") }
 }
 
+/** Moving to 読んだ本 needs the read date and review form, so only the unread shelves are offered. */
+val BookShelf.isMovable: Boolean
+    get() = this != BookShelf.READ
+
+fun addToShelfUrl(userId: Int, shelf: BookShelf): String =
+    "$BOOKMETER_BASE_URL/users/$userId/books/${shelf.urlSegment}"
+
+suspend fun moveBookToShelf(bookId: Int, shelf: BookShelf) {
+    require(shelf.isMovable) { "$shelf can't be moved to directly" }
+    val home = fetchBookmeterPage(BOOKMETER_HOME_URL, requiresLogin = true)
+    val userId = Jsoup.parse(home).currentUserId()
+        ?: throw IOException("GET $BOOKMETER_HOME_URL returned a page without a current user")
+    val token = parseCsrfToken(home)
+        ?: throw IOException("GET $BOOKMETER_HOME_URL returned a page without a CSRF token")
+    val url = addToShelfUrl(userId, shelf)
+    val code = postBookmeterForm(
+        url = url,
+        fields = listOf("book[book_id]" to bookId.toString()),
+        csrfToken = token,
+        referer = bookUrl(bookId),
+        accept = "application/json"
+    )
+    if (code !in 200..299) {
+        throw IOException("POST $url failed with HTTP $code")
+    }
+}
+
+/** Bookmeter takes a book off the other unread shelves when it's added to one, but keeps it as read. */
+fun shelvesAfterMove(shelves: List<BookShelf>, shelf: BookShelf): List<BookShelf> =
+    BookShelf.entries.filter { it == shelf || it == BookShelf.READ && it in shelves }
+
 fun parseShelfPage(html: String): BookPage {
     val document = Jsoup.parse(html)
     val books = document.select("li.group__book")
