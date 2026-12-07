@@ -38,9 +38,11 @@ suspend fun fetchBookDetails(id: Int): BookDetails = coroutineScope {
     val url = bookUrl(id)
     val html = fetchBookmeterPage(url)
     // Only a logged-in page names a current user, and the shelves are an extra like the stores.
-    val shelves = Jsoup.parse(html).currentUserId()?.let { userId ->
+    val userId = Jsoup.parse(html).currentUserId()
+    if (userId != null) rememberCsrfToken(html)
+    val shelves = userId?.let {
         try {
-            fetchBookShelves(userId, id)
+            fetchBookShelves(it, id)
         } catch (_: IOException) {
             null
         }

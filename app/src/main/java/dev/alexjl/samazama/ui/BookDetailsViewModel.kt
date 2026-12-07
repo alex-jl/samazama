@@ -51,7 +51,7 @@ class BookDetailsViewModel(savedState: SavedStateHandle) : ViewModel() {
         shelfMoveFailed = false
         viewModelScope.launch {
             val moved = loadResult(TAG, "Failed to move book to $shelf") {
-                moveBookToShelf(bookId, shelf, readOn)
+                moveBookToShelf(SessionStore.profile?.id, bookId, shelf, readOn)
             }
             // A failed move may have got partway, so the shelves are read back rather than assumed.
             val shelves = if (moved.isSuccess) listOf(shelf) else fetchCurrentShelves()

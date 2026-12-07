@@ -9,9 +9,12 @@ import java.io.IOException
 
 const val DEFAULT_PROFILE_IMAGE_URL = "$BOOKMETER_BASE_URL/images/common/profile_image.png"
 
-suspend fun fetchUserProfile(): UserProfile =
-    parseUserProfile(fetchBookmeterPage(BOOKMETER_HOME_URL, requiresLogin = true))
+suspend fun fetchUserProfile(): UserProfile {
+    val html = fetchBookmeterPage(BOOKMETER_HOME_URL, requiresLogin = true)
+    rememberCsrfToken(html)
+    return parseUserProfile(html)
         ?: throw IOException("GET $BOOKMETER_HOME_URL returned a page without a current user")
+}
 
 fun parseUserProfile(html: String): UserProfile? {
     val document = Jsoup.parse(html)

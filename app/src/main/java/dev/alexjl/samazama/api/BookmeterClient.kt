@@ -28,6 +28,38 @@ private const val ERROR_BODY_LIMIT = 500
 
 class NotLoggedInException(url: String) : IOException("GET $url needs a logged-in session")
 
+class BookmeterHttpException(val code: Int, message: String) : IOException(message)
+
+private val REJECTED_TOKEN_CODES = setOf(401, 403, 422)
+
+@Volatile
+private var cachedCsrfToken: String? = null
+
+internal fun rememberCsrfToken(html: String) {
+    parseCsrfToken(html)?.let { cachedCsrfToken = it }
+}
+
+/**
+ * Runs [block] with the token from a page already loaded this session, so that it doesn't need
+ * a page load of its own. If the server rejects that token, [block] runs again with a fresh one,
+ * so it must be safe to repeat.
+ */
+internal suspend fun withCsrfToken(block: suspend (String) -> Unit) {
+    val cached = cachedCsrfToken
+    if (cached != null) {
+        try {
+            return block(cached)
+        } catch (e: BookmeterHttpException) {
+            if (e.code !in REJECTED_TOKEN_CODES) throw e
+        }
+    }
+    val home = fetchBookmeterPage(BOOKMETER_HOME_URL, requiresLogin = true)
+    val token = parseCsrfToken(home)
+        ?: throw IOException("GET $BOOKMETER_HOME_URL returned a page without a CSRF token")
+    cachedCsrfToken = token
+    block(token)
+}
+
 /** The login page's web view stores the session cookie, so requests borrow it from there. */
 private object WebViewCookieJar : CookieJar {
     override fun loadForRequest(url: HttpUrl): List<Cookie> =
@@ -72,7 +104,7 @@ suspend fun fetchBookmeterPage(
             throw NotLoggedInException(url)
         }
         if (response.code != 200) {
-            throw IOException("GET $url failed with HTTP ${response.code}")
+            throw BookmeterHttpException(response.code, "GET $url failed with HTTP ${response.code}")
         }
         response.body?.string().orEmpty()
     }
@@ -138,7 +170,8 @@ internal suspend fun postBookmeterForm(
             val text = response.body?.string()
                 ?.let { if (it.trimStart().startsWith("<")) Jsoup.parse(it).text() else it }
                 ?.take(ERROR_BODY_LIMIT)
-            throw IOException(
+            throw BookmeterHttpException(
+                response.code,
                 "POST $url failed with HTTP ${response.code}" + text?.let { ": $it" }.orEmpty()
             )
         }
@@ -146,6 +179,7 @@ internal suspend fun postBookmeterForm(
 }
 
 private fun clearSessionCookies() {
+    cachedCsrfToken = null
     CookieManager.getInstance().apply {
         removeAllCookies(null)
         flush()

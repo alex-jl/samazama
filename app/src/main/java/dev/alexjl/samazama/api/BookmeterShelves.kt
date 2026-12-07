@@ -63,24 +63,24 @@ fun addToShelfFields(bookId: Int, shelf: BookShelf, readOn: LocalDate?): List<Pa
         listOf("book[book_id]" to bookId.toString())
     }
 
-suspend fun moveBookToShelf(bookId: Int, shelf: BookShelf, readOn: LocalDate?) {
-    val home = fetchBookmeterPage(BOOKMETER_HOME_URL, requiresLogin = true)
-    val userId = Jsoup.parse(home).currentUserId()
-        ?: throw IOException("GET $BOOKMETER_HOME_URL returned a page without a current user")
-    val token = parseCsrfToken(home)
-        ?: throw IOException("GET $BOOKMETER_HOME_URL returned a page without a CSRF token")
-    if (shelf !in fetchShelfRecords(userId, bookId)) {
-        postBookmeterForm(
-            url = addToShelfUrl(userId, shelf),
-            fields = addToShelfFields(bookId, shelf, readOn),
-            csrfToken = token,
-            referer = bookUrl(bookId),
-            ajax = true
-        )
-    }
-    fetchShelfRecords(userId, bookId)
-        .filterKeys { it != shelf }
-        .forEach { (otherShelf, recordIds) ->
+suspend fun moveBookToShelf(userId: Int?, bookId: Int, shelf: BookShelf, readOn: LocalDate?) {
+    val user = userId ?: fetchCurrentUserId()
+    // Each step reads the shelves afresh, so repeating the whole move is safe.
+    withCsrfToken { token ->
+        val records = fetchShelfRecords(user, bookId)
+        val current = if (shelf in records) {
+            records
+        } else {
+            postBookmeterForm(
+                url = addToShelfUrl(user, shelf),
+                fields = addToShelfFields(bookId, shelf, readOn),
+                csrfToken = token,
+                referer = bookUrl(bookId),
+                ajax = true
+            )
+            fetchShelfRecords(user, bookId)
+        }
+        current.filterKeys { it != shelf }.forEach { (otherShelf, recordIds) ->
             recordIds.forEach { recordId ->
                 postBookmeterForm(
                     url = shelfRecordUrl(otherShelf, recordId),
@@ -91,6 +91,14 @@ suspend fun moveBookToShelf(bookId: Int, shelf: BookShelf, readOn: LocalDate?) {
                 )
             }
         }
+    }
+}
+
+private suspend fun fetchCurrentUserId(): Int {
+    val home = fetchBookmeterPage(BOOKMETER_HOME_URL, requiresLogin = true)
+    rememberCsrfToken(home)
+    return Jsoup.parse(home).currentUserId()
+        ?: throw IOException("GET $BOOKMETER_HOME_URL returned a page without a current user")
 }
 
 private suspend fun fetchShelfRecords(userId: Int, bookId: Int): Map<BookShelf, List<Long>> {
