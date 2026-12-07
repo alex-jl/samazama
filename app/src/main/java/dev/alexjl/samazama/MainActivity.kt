@@ -234,7 +234,7 @@ private inline fun <reified T : Any> NavController.isOnBackStack(): Boolean =
     try {
         getBackStackEntry<T>()
         true
-    } catch (e: IllegalArgumentException) {
+    } catch (_: IllegalArgumentException) {
         false
     }
 

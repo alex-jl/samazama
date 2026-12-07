@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.outlined.Comment
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.ThumbUp
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -74,7 +75,6 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.alexjl.samazama.R
 import dev.alexjl.samazama.api.BookShelf
-import dev.alexjl.samazama.api.isMovable
 import dev.alexjl.samazama.data.BookDetails
 import dev.alexjl.samazama.data.BookEdition
 import dev.alexjl.samazama.data.BookReview
@@ -345,6 +345,8 @@ private fun ShelfSheetContent(
     moveFailed: Boolean,
     onMoveToShelf: (BookShelf) -> Unit
 ) {
+    var confirmingShelf by rememberSaveable { mutableStateOf<BookShelf?>(null) }
+
     Column(modifier = Modifier.padding(bottom = 16.dp)) {
         SectionHeader(stringResource(R.string.your_shelves))
         Column(modifier = Modifier.selectableGroup()) {
@@ -354,26 +356,24 @@ private fun ShelfSheetContent(
                     headlineContent = { Text(stringResource(shelf.labelRes)) },
                     modifier = Modifier.selectable(
                         selected = selected,
-                        enabled = shelf.isMovable && movingToShelf == null,
+                        enabled = movingToShelf == null,
                         role = Role.RadioButton,
-                        onClick = { if (!selected) onMoveToShelf(shelf) }
+                        onClick = {
+                            when {
+                                shelves == listOf(shelf) -> Unit
+                                BookShelf.READ in shelves && shelf != BookShelf.READ ->
+                                    confirmingShelf = shelf
+                                else -> onMoveToShelf(shelf)
+                            }
+                        }
                     ),
-                    supportingContent = if (!shelf.isMovable) {
-                        { Text(stringResource(R.string.marking_read_unavailable)) }
-                    } else {
-                        null
-                    },
                     leadingContent = {
                         if (shelf == movingToShelf) {
                             Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
                                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                             }
                         } else {
-                            RadioButton(
-                                selected = selected,
-                                onClick = null,
-                                enabled = shelf.isMovable
-                            )
+                            RadioButton(selected = selected, onClick = null)
                         }
                     },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent)
@@ -388,6 +388,37 @@ private fun ShelfSheetContent(
                 style = MaterialTheme.typography.bodySmall
             )
         }
+    }
+    confirmingShelf?.let { shelf ->
+        AlertDialog(
+            onDismissRequest = { confirmingShelf = null },
+            title = {
+                Text(stringResource(R.string.move_completed_book_title, stringResource(shelf.labelRes)))
+            },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.move_completed_book_message,
+                        stringResource(BookShelf.READ.labelRes)
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmingShelf = null
+                        onMoveToShelf(shelf)
+                    }
+                ) {
+                    Text(stringResource(R.string.move))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmingShelf = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
     }
 }
 

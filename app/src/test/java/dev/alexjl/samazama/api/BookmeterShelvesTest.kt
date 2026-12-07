@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 class BookmeterShelvesTest {
 
@@ -68,17 +69,24 @@ class BookmeterShelvesTest {
     }
 
     @Test
-    fun `reads which shelves a book is on`() {
+    fun `reads which shelves a book is on, with its records on each`() {
         assertEquals(
-            listOf(BookShelf.READ, BookShelf.WISH),
-            parseBookShelves(
-                "{\"20248400\":{\"read_book_id\":119112212,\"reading_book_id\":null," +
-                        "\"stacked_book_id\":null,\"wish_book_id\":42}}",
-                20248400
+            mapOf(BookShelf.READ to listOf(139452227L), BookShelf.STACKED to listOf(25314244L)),
+            parseShelfRecords(
+                "{\"9521677\":{\"read_book_ids\":[139452227],\"reading_book_id\":null," +
+                        "\"stacked_book_id\":25314244,\"wish_book_id\":null}}",
+                9521677
             )
         )
-        assertEquals(emptyList<BookShelf>(), parseBookShelves("{\"20248400\":{}}", 20248400))
-        assertEquals(emptyList<BookShelf>(), parseBookShelves("{}", 20248400))
+        assertEquals(
+            mapOf(BookShelf.READ to listOf(1L, 2L)),
+            parseShelfRecords("{\"9521677\":{\"read_book_ids\":[1,2]}}", 9521677)
+        )
+        assertEquals(
+            emptyMap<BookShelf, List<Long>>(),
+            parseShelfRecords("{\"9521677\":{\"read_book_ids\":[],\"wish_book_id\":null}}", 9521677)
+        )
+        assertEquals(emptyMap<BookShelf, List<Long>>(), parseShelfRecords("{}", 9521677))
     }
 
     @Test
@@ -98,16 +106,34 @@ class BookmeterShelvesTest {
     }
 
     @Test
-    fun `moving takes the book off the other unread shelves but keeps it as read`() {
+    fun `sends the read form with the finished date for the read shelf`() {
         assertEquals(
-            listOf(BookShelf.WISH),
-            shelvesAfterMove(listOf(BookShelf.READING), BookShelf.WISH)
+            listOf(
+                "utf8" to "✓",
+                "read_book[book_id]" to "20248400",
+                "read_book[is_reviewed]" to "0",
+                "read_book[read_at]" to "2026/03/07",
+                "read_book[read_at_unknown]" to "0",
+                "read_book[review]" to "",
+                "read_book[review_is_netabare]" to "0",
+                "read_book[author_name]" to "",
+                "read_book[page]" to ""
+            ),
+            addToShelfFields(20248400, BookShelf.READ, readOn = LocalDate.of(2026, 3, 7))
         )
         assertEquals(
-            listOf(BookShelf.READ, BookShelf.READING),
-            shelvesAfterMove(listOf(BookShelf.READ, BookShelf.STACKED), BookShelf.READING)
+            listOf("book[book_id]" to "20248400"),
+            addToShelfFields(20248400, BookShelf.WISH)
         )
-        assertEquals(listOf(BookShelf.STACKED), shelvesAfterMove(emptyList(), BookShelf.STACKED))
+    }
+
+    @Test
+    fun `builds the URL of a book's record on a shelf`() {
+        assertEquals(
+            "https://bookmeter.com/read_books/119112212",
+            shelfRecordUrl(BookShelf.READ, 119112212)
+        )
+        assertEquals("https://bookmeter.com/wish_books/42", shelfRecordUrl(BookShelf.WISH, 42))
     }
 
     @Test
