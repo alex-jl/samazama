@@ -22,7 +22,7 @@ val sampleAuthorDetails = AuthorDetails(
         AuthorAward("第147回直木賞", 2012, "鍵のない夢を見る", "4167903989"),
     ),
     books = BookPage(
-        books = sampleBooks.distinctBy { it.id },
+        books = sampleBooks,
         page = 1,
         pageCount = 13,
         totalCount = 249

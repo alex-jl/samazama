@@ -24,7 +24,7 @@ val sampleBooks = listOf(
         registrationCount = 64089
     ),
     Book(
-        19991860,
+        19991861,
         "傲慢と善良",
         "辻村 深月",
         "https://m.media-amazon.com/images/I/518ZptJK+7L._SL500_.jpg",
