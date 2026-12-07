@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 class BookDetailsViewModel(
-    private val bookId: Int,
+    val bookId: Int,
     private val session: Session = SessionStore,
     fetchDetails: suspend (bookId: Int) -> BookDetails = ::fetchBookDetails,
     fetchReviews: suspend (bookId: Int, offset: Int) -> BookReviewPage = ::fetchBookReviews,

@@ -1,5 +1,6 @@
 package dev.alexjl.samazama.ui
 
+import android.content.Intent
 import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,6 +22,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
@@ -30,12 +32,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import coil3.compose.AsyncImage
 import dev.alexjl.samazama.R
 import dev.alexjl.samazama.data.BookDetails
@@ -45,6 +49,7 @@ import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.sampleBookDetails
 import dev.alexjl.samazama.ui.icons.category
 import dev.alexjl.samazama.ui.icons.enterprise
+import dev.alexjl.samazama.ui.icons.menu_book
 import dev.alexjl.samazama.ui.icons.open_in_new
 import dev.alexjl.samazama.ui.icons.two_pager
 import java.text.NumberFormat
@@ -69,6 +74,7 @@ fun BookDetailsScreen(
         title = stringResource(R.string.book_details),
         onBackClick = onBackClick,
         modifier = modifier,
+        topBarActions = { HoshiButton(viewModel.bookId) },
         refreshing = viewModel.details.refreshing,
         onRefresh = viewModel.details::refresh
     ) {
@@ -94,6 +100,20 @@ fun BookDetailsScreen(
                     )
                 }
             )
+        }
+    }
+}
+
+@Composable
+private fun HoshiButton(bookId: Int) {
+    val context = LocalContext.current
+    val intent = remember(bookId) {
+        Intent(Intent.ACTION_VIEW, "hoshi://bookmeter/books/$bookId".toUri())
+    }
+    val installed = remember(intent) { intent.resolveActivity(context.packageManager) != null }
+    if (installed) {
+        IconButton(onClick = { context.startActivity(intent) }) {
+            Icon(menu_book, stringResource(R.string.open_in_hoshi))
         }
     }
 }
