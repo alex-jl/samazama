@@ -1,0 +1,17 @@
+{
+  "name": "samazama-backend",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "convex dev",
+    "deploy": "convex deploy"
+  },
+  "type": "commonjs",
+  "dependencies": {
+    "@convex-dev/auth": "^2.1.0",
+    "convex": "^1.51.1"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  },
+  "private": true
+}
