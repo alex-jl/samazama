@@ -1,12 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?><!--
-   The web view's data holds the Bookmeter session cookie, so it is never
+   The web view's data holds the Bookmeter session cookie, and the sync
+   preferences hold the sync server's session tokens, so neither is ever
    backed up or transferred to another device.
 -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="app_webview" />
+        <exclude domain="sharedpref" path="sync.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="root" path="app_webview" />
+        <exclude domain="sharedpref" path="sync.xml" />
     </device-transfer>
 </data-extraction-rules>

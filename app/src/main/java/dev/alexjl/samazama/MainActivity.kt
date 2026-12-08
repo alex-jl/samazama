@@ -33,6 +33,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import dev.alexjl.samazama.api.parseSignInRedirect
 import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.ThemeMode
 import dev.alexjl.samazama.data.loadThemeMode
@@ -63,6 +64,7 @@ import dev.alexjl.samazama.ui.SearchViewModel
 import dev.alexjl.samazama.ui.SessionStore
 import dev.alexjl.samazama.ui.SettingsRoute
 import dev.alexjl.samazama.ui.SettingsScreen
+import dev.alexjl.samazama.ui.SyncStore
 import dev.alexjl.samazama.ui.routeForUrl
 import dev.alexjl.samazama.ui.theme.SamazamaTheme
 
@@ -72,7 +74,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         SessionStore.loadIfNeeded()
-        if (savedInstanceState == null) link = intent?.dataString
+        SyncStore.load(this)
+        if (savedInstanceState == null) handleIntent(intent)
         setContent {
             val context = LocalContext.current
             var themeMode by remember { mutableStateOf(loadThemeMode(context)) }
@@ -99,7 +102,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        link = intent.dataString
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        val signInRedirect = intent?.data?.let(::parseSignInRedirect)
+        if (signInRedirect != null) {
+            SyncStore.completeLogIn(this, signInRedirect)
+        } else {
+            link = intent?.dataString
+        }
     }
 }
 
@@ -113,6 +125,7 @@ fun MyApp(
     onLinkOpened: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val navController = rememberNavController()
     val currentEntry by navController.currentBackStackEntryAsState()
     val selectedTab = remember(currentEntry) {
@@ -235,6 +248,11 @@ fun MyApp(
                     loggingOut = SessionStore.loggingOut,
                     logOutFailed = SessionStore.logOutFailed,
                     onLogOutClick = SessionStore::logOut,
+                    syncLoggedIn = SyncStore.loggedIn,
+                    syncLoggingIn = SyncStore.loggingIn,
+                    syncLogInFailed = SyncStore.logInFailed,
+                    onSyncLogInClick = { SyncStore.logIn(context) },
+                    onSyncLogOutClick = { SyncStore.logOut(context) },
                     onBackClick = goBack
                 )
             }

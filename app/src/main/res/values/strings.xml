@@ -12,6 +12,11 @@
     <string name="log_out">Log out</string>
     <string name="logging_out">Logging out...</string>
     <string name="failed_to_log_out">Unable to log out. You are still logged in.</string>
+    <string name="sync_server">Sync server</string>
+    <string name="log_in_with_google">Log in with Google</string>
+    <string name="logging_in">Logging in...</string>
+    <string name="logged_in_with_google">Logged in with Google</string>
+    <string name="failed_to_log_in">Unable to log in. Try again.</string>
     <string name="checking_login">Checking login...</string>
     <string name="failed_to_check_login">Unable to check whether you are logged in.</string>
     <string name="logged_out_message">Log in to Bookmeter to see your books.</string>

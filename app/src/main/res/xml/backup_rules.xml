@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?><!--
    Used on devices older than API 31; newer ones use data_extraction_rules.xml.
-   The web view's data holds the Bookmeter session cookie, so it is never backed up.
+   The web view's data holds the Bookmeter session cookie, and the sync
+   preferences hold the sync server's session tokens, so neither is backed up.
 -->
 <full-backup-content>
     <exclude domain="root" path="app_webview" />
+    <exclude domain="sharedpref" path="sync.xml" />
 </full-backup-content>

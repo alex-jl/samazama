@@ -45,6 +45,22 @@
                 <data android:path="/search" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".SignInRedirectActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="samazama"
+                    android:host="oauth" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>

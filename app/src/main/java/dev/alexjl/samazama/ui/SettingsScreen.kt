@@ -37,6 +37,11 @@ fun SettingsScreen(
     loggingOut: Boolean,
     logOutFailed: Boolean,
     onLogOutClick: () -> Unit,
+    syncLoggedIn: Boolean,
+    syncLoggingIn: Boolean,
+    syncLogInFailed: Boolean,
+    onSyncLogInClick: () -> Unit,
+    onSyncLogOutClick: () -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) = AppScreen(
@@ -92,6 +97,39 @@ fun SettingsScreen(
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             )
         }
+        SectionHeader(stringResource(R.string.sync_server))
+        ListItem(
+            headlineContent = {
+                Text(
+                    stringResource(
+                        when {
+                            syncLoggingIn -> R.string.logging_in
+                            syncLoggedIn -> R.string.log_out
+                            else -> R.string.log_in_with_google
+                        }
+                    )
+                )
+            },
+            modifier = Modifier.clickable(
+                enabled = !syncLoggingIn,
+                onClick = if (syncLoggedIn) onSyncLogOutClick else onSyncLogInClick
+            ),
+            supportingContent = when {
+                syncLogInFailed -> {
+                    {
+                        Text(
+                            text = stringResource(R.string.failed_to_log_in),
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+                syncLoggedIn -> {
+                    { Text(stringResource(R.string.logged_in_with_google)) }
+                }
+                else -> null
+            },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+        )
     }
 }
 
@@ -113,6 +151,11 @@ private fun SettingsScreenPreview() {
             loggingOut = false,
             logOutFailed = false,
             onLogOutClick = {},
+            syncLoggedIn = false,
+            syncLoggingIn = false,
+            syncLogInFailed = false,
+            onSyncLogInClick = {},
+            onSyncLogOutClick = {},
             onBackClick = {}
         )
     }
