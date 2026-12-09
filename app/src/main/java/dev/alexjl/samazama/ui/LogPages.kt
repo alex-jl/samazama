@@ -67,17 +67,13 @@ internal fun ReadingProgressPanel(
         val totalCharacters = progress?.totalCharacters ?: 0
         val gaugeModifier = if (totalCharacters > 0) Modifier.weight(1f) else Modifier.fillMaxWidth(0.5f)
         if (totalPages != null && totalPages > 0) {
-            val pagesRead = progress?.pagesRead
+            val pagesRead = progress?.pagesRead ?: 0
             ProgressGauge(
                 value = pagesRead,
                 total = totalPages,
                 totalText = pluralStringResource(R.plurals.of_total_pages, totalPages, totalPages),
-                emptyText = stringResource(R.string.log_pages),
-                description = if (pagesRead == null) {
-                    stringResource(R.string.log_pages)
-                } else {
-                    pluralStringResource(R.plurals.pages_read_of_total, totalPages, pagesRead, totalPages)
-                },
+                emptyText = "",
+                description = pluralStringResource(R.plurals.pages_read_of_total, totalPages, pagesRead, totalPages),
                 modifier = gaugeModifier,
                 onClickLabel = stringResource(R.string.log_pages),
                 onClick = { showDialog = true }
