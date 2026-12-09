@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,11 +22,14 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -37,6 +41,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -48,8 +56,6 @@ import dev.alexjl.samazama.data.BookEdition
 import dev.alexjl.samazama.data.BookReview
 import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.sampleBookDetails
-import dev.alexjl.samazama.ui.icons.category
-import dev.alexjl.samazama.ui.icons.enterprise
 import dev.alexjl.samazama.ui.icons.menu_book
 import dev.alexjl.samazama.ui.icons.open_in_new
 import dev.alexjl.samazama.ui.icons.two_pager
@@ -168,9 +174,22 @@ private fun BookDetailsContent(
                 )
             }
         }
-        if (details.editions.isNotEmpty()) {
-            item { SectionHeader(stringResource(R.string.other_editions)) }
-            item { EditionGrid(details.editions, onEditionClick) }
+        val currentEdition = BookEdition(
+            id = details.id,
+            format = details.format,
+            publisher = details.publisher,
+            registrationCount = details.registrationCount
+        )
+        if (details.editions.isNotEmpty() || currentEdition != BookEdition(details.id)) {
+            item { SectionHeader(stringResource(R.string.editions)) }
+            item {
+                EditionList(
+                    editions = (listOf(currentEdition) + details.editions)
+                        .sortedByDescending { it.registrationCount ?: -1 },
+                    selectedId = details.id,
+                    onEditionClick = onEditionClick
+                )
+            }
         }
         if (details.trialUrl != null || details.stores.isNotEmpty()) {
             item { SectionHeader(stringResource(R.string.links)) }
@@ -303,30 +322,16 @@ private fun BookHeader(
                 }
             }
         }
-        FlowRow(
-            modifier = Modifier.padding(top = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            if (details.format != null) {
-                InfoChip(details.format, icon = category)
-            }
-            if (details.publisher != null) {
-                InfoChip(details.publisher, icon = enterprise)
-            }
-            if (showPageCount && details.pageCount != null && details.pageCount > 0) {
-                InfoChip(
-                    text = pluralStringResource(
-                        R.plurals.page_count,
-                        details.pageCount,
-                        details.pageCount
-                    ),
-                    icon = two_pager
-                )
-            }
-            if (details.registrationCount != null) {
-                RegistrationChip(count = details.registrationCount)
-            }
+        if (showPageCount && details.pageCount != null && details.pageCount > 0) {
+            InfoChip(
+                text = pluralStringResource(
+                    R.plurals.page_count,
+                    details.pageCount,
+                    details.pageCount
+                ),
+                modifier = Modifier.padding(top = 12.dp),
+                icon = two_pager
+            )
         }
     }
 }
@@ -371,14 +376,20 @@ private fun LinkEntry(link: BookLink, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun EditionGrid(
+private fun EditionList(
     editions: List<BookEdition>,
+    selectedId: Int,
     onEditionClick: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    CardGrid(itemCount = editions.size, modifier = modifier) {
-        items(editions, key = { it.id }) { edition ->
-            EditionEntry(edition, onClick = { onEditionClick(edition.id) })
+    Column(modifier = modifier.selectableGroup()) {
+        editions.forEach { edition ->
+            val selected = edition.id == selectedId
+            EditionEntry(
+                edition = edition,
+                selected = selected,
+                onClick = { if (!selected) onEditionClick(edition.id) }
+            )
         }
     }
 }
@@ -401,37 +412,45 @@ private fun CardGrid(
 }
 
 @Composable
-private fun EditionEntry(edition: BookEdition, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    OutlinedCard(onClick = onClick, modifier = modifier.width(CardWidth)) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = edition.format ?: stringResource(R.string.unknown_format),
-                    style = MaterialTheme.typography.titleSmall,
-                    overflow = TextOverflow.Ellipsis,
-                    maxLines = 1
-                )
+private fun EditionEntry(
+    edition: BookEdition,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
+            .padding(horizontal = EdgePadding),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        val format = edition.format ?: stringResource(R.string.unknown_format)
+        val secondaryColor = MaterialTheme.colorScheme.onSurfaceVariant
+        Text(
+            text = buildAnnotatedString {
+                append(format)
                 if (edition.publisher != null) {
-                    Text(
-                        text = edition.publisher,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
-                        overflow = TextOverflow.Ellipsis,
-                        maxLines = 1
-                    )
+                    withStyle(SpanStyle(color = secondaryColor)) {
+                        append(" · ")
+                        append(edition.publisher)
+                    }
                 }
-            }
-            if (edition.registrationCount != null) {
-                RegistrationChip(
-                    count = edition.registrationCount,
-                    modifier = Modifier.padding(start = 8.dp)
-                )
-            }
+            },
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 12.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            overflow = TextOverflow.Ellipsis,
+            maxLines = 1
+        )
+        if (edition.registrationCount != null) {
+            RegistrationChip(
+                count = edition.registrationCount,
+                modifier = Modifier.padding(start = 8.dp)
+            )
         }
     }
 }
