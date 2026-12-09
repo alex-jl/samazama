@@ -7,7 +7,7 @@
     <string name="log_in_prompt">Log in to track your own books.</string>
     <string name="loading_profile">Loading profile...</string>
     <string name="failed_to_load_profile">Unable to load your profile.</string>
-    <string name="account">Account</string>
+    <string name="account">Bookmeter Account</string>
     <string name="log_in">Log in</string>
     <string name="log_out">Log out</string>
     <string name="logging_out">Logging out...</string>
