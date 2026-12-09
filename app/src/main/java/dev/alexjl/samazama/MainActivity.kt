@@ -60,8 +60,6 @@ import dev.alexjl.samazama.ui.HomeScreen
 import dev.alexjl.samazama.ui.LoginRoute
 import dev.alexjl.samazama.ui.LoginScreen
 import dev.alexjl.samazama.ui.NavTab
-import dev.alexjl.samazama.ui.ProfileRoute
-import dev.alexjl.samazama.ui.ProfileScreen
 import dev.alexjl.samazama.ui.RankingsRoute
 import dev.alexjl.samazama.ui.SearchRoute
 import dev.alexjl.samazama.ui.SearchScreen
@@ -178,7 +176,7 @@ fun MyApp(
                 onSelect = { tab ->
                     when (tab) {
                         NavTab.HOME -> goHome()
-                        NavTab.PROFILE -> openTab(ProfileRoute)
+                        NavTab.DISCOVER -> openTab(RankingsRoute)
                         NavTab.SEARCH -> openTab(SearchRoute)
                         NavTab.SETTINGS -> openTab(SettingsRoute)
                     }
@@ -203,9 +201,7 @@ fun MyApp(
                     refreshing = SessionStore.refreshing,
                     onRefresh = SessionStore::refresh,
                     onRetryProfile = SessionStore::reload,
-                    onProfileClick = { openTab(ProfileRoute) },
                     onShelfClick = { shelf -> SessionStore.profile?.let { openShelf(it.id, shelf) } },
-                    onRankingsClick = { navController.navigate(RankingsRoute) },
                     onSearchClick = {
                         focusSearch = true
                         openTab(SearchRoute)
@@ -218,12 +214,6 @@ fun MyApp(
                         BookRankingViewModel(createSavedStateHandle())
                     },
                     onBookClick = { openBook(it.id) }
-                )
-            }
-            composable<ProfileRoute> {
-                ProfileScreen(
-                    onLogInClick = { navController.navigate(LoginRoute) },
-                    onShelfClick = { shelf -> SessionStore.profile?.let { openShelf(it.id, shelf) } }
                 )
             }
             composable<BookShelfRoute> { entry ->
@@ -289,10 +279,9 @@ fun MyApp(
 }
 
 private fun NavController.selectedTab(): NavTab? = when {
-    isOnBackStack<ProfileRoute>() -> NavTab.PROFILE
+    isOnBackStack<RankingsRoute>() -> NavTab.DISCOVER
     isOnBackStack<SearchRoute>() -> NavTab.SEARCH
     isOnBackStack<SettingsRoute>() -> NavTab.SETTINGS
-    isOnBackStack<RankingsRoute>() -> null
     else -> NavTab.HOME
 }
 

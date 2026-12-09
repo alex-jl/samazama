@@ -2,17 +2,29 @@ package dev.alexjl.samazama.ui
 
 import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,8 +33,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.alexjl.samazama.R
@@ -30,6 +49,11 @@ import dev.alexjl.samazama.data.Book
 import dev.alexjl.samazama.data.BookFormat
 import dev.alexjl.samazama.data.RankingPeriod
 import dev.alexjl.samazama.data.sampleBooks
+import dev.alexjl.samazama.ui.icons.category
+import dev.alexjl.samazama.ui.icons.collections_bookmark
+import dev.alexjl.samazama.ui.icons.history_edu
+import dev.alexjl.samazama.ui.icons.import_contacts
+import dev.alexjl.samazama.ui.icons.manga
 
 @Composable
 fun BookRankingScreen(
@@ -42,12 +66,13 @@ fun BookRankingScreen(
         modifier = modifier,
         refreshing = viewModel.rankings.refreshing,
         onRefresh = viewModel.rankings::refresh,
+        topBarTitle = {
+            PeriodTitle(selected = viewModel.period, onSelect = viewModel::selectPeriod)
+        },
         topBarSections = {
-            RankingFilters(
-                format = viewModel.format,
-                period = viewModel.period,
-                onFormatChange = viewModel::selectFormat,
-                onPeriodChange = viewModel::selectPeriod
+            FormatSelector(
+                selected = viewModel.format,
+                onSelect = viewModel::selectFormat
             )
         }
     ) {
@@ -85,48 +110,114 @@ private fun BookRankingContent(
 }
 
 @Composable
-fun RankingFilters(
-    format: BookFormat,
-    period: RankingPeriod,
-    onFormatChange: (BookFormat) -> Unit,
-    onPeriodChange: (RankingPeriod) -> Unit,
+private fun FormatSelector(
+    selected: BookFormat,
+    onSelect: (BookFormat) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        DropdownChip(BookFormat.entries, format, onFormatChange) { stringResource(it.labelRes) }
-        DropdownChip(RankingPeriod.entries, period, onPeriodChange) { stringResource(it.labelRes) }
+        BookFormat.entries.forEach { format ->
+            FormatOption(
+                format = format,
+                selected = format == selected,
+                onClick = { onSelect(format) }
+            )
+        }
     }
 }
 
 @Composable
-private fun <T> DropdownChip(
-    options: List<T>,
-    selected: T,
-    onSelect: (T) -> Unit,
-    modifier: Modifier = Modifier,
-    label: @Composable (T) -> String
+private fun FormatOption(
+    format: BookFormat,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val label = stringResource(format.labelRes)
+    val containerColor by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+    )
+    val contentColor by animateColorAsState(
+        if (selected) {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        }
+    )
+    Row(
+        modifier = modifier
+            .height(40.dp)
+            .clip(CircleShape)
+            .background(containerColor)
+            .selectable(selected = selected, onClick = onClick, role = Role.Tab)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(format.icon, contentDescription = label, tint = contentColor)
+        AnimatedVisibility(
+            visible = selected,
+            enter = expandHorizontally() + fadeIn(),
+            exit = shrinkHorizontally() + fadeOut()
+        ) {
+            Text(
+                text = label,
+                modifier = Modifier
+                    .padding(start = 8.dp, end = 4.dp)
+                    .clearAndSetSemantics {},
+                color = contentColor,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+private val BookFormat.icon: ImageVector
+    get() = when (this) {
+        BookFormat.BUNKO -> collections_bookmark
+        BookFormat.TANKOUBON -> import_contacts
+        BookFormat.COMIC -> manga
+        BookFormat.LIGHT_NOVEL -> history_edu
+        BookFormat.OTHERS -> category
+    }
+
+@Composable
+private fun PeriodTitle(
+    selected: RankingPeriod,
+    onSelect: (RankingPeriod) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(false) }
 
     Box(modifier = modifier) {
-        FilterChip(
-            selected = false,
-            onClick = { expanded = true },
-            label = { Text(label(selected)) },
-            trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
-            border = FilterChipDefaults.filterChipBorder(
-                enabled = true,
-                selected = false,
-                borderColor = MaterialTheme.colorScheme.outline
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(
+                    onClickLabel = stringResource(R.string.change_period),
+                    role = Role.DropdownList
+                ) { expanded = true }
+                .padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(selected.titleRes),
+                overflow = TextOverflow.Ellipsis,
+                maxLines = 1
             )
-        )
+            Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+        }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { option ->
+            RankingPeriod.entries.forEach { option ->
                 DropdownMenuItem(
-                    text = { Text(label(option)) },
+                    text = { Text(stringResource(option.labelRes)) },
                     onClick = {
                         expanded = false
                         onSelect(option)
@@ -136,6 +227,13 @@ private fun <T> DropdownChip(
         }
     }
 }
+
+private val RankingPeriod.titleRes: Int
+    @StringRes get() = when (this) {
+        RankingPeriod.DAY -> R.string.daily_rankings
+        RankingPeriod.WEEK -> R.string.weekly_rankings
+        RankingPeriod.MONTH -> R.string.monthly_rankings
+    }
 
 private val BookFormat.labelRes: Int
     @StringRes get() = when (this) {

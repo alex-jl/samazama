@@ -12,9 +12,6 @@ data object HomeRoute
 data object RankingsRoute
 
 @Serializable
-data object ProfileRoute
-
-@Serializable
 data object LoginRoute
 
 @Serializable

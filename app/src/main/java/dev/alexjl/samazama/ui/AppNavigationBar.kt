@@ -11,14 +11,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import dev.alexjl.samazama.R
+import dev.alexjl.samazama.ui.icons.explore
 import dev.alexjl.samazama.ui.icons.home
-import dev.alexjl.samazama.ui.icons.person
 import dev.alexjl.samazama.ui.icons.search
 import dev.alexjl.samazama.ui.icons.settings
 
 enum class NavTab(@StringRes internal val labelRes: Int) {
     HOME(R.string.home),
-    PROFILE(R.string.profile),
+    DISCOVER(R.string.discover),
     SEARCH(R.string.search),
     SETTINGS(R.string.settings),
 }
@@ -26,7 +26,7 @@ enum class NavTab(@StringRes internal val labelRes: Int) {
 private val NavTab.icon: ImageVector
     get() = when (this) {
         NavTab.HOME -> home
-        NavTab.PROFILE -> person
+        NavTab.DISCOVER -> explore
         NavTab.SEARCH -> search
         NavTab.SETTINGS -> settings
     }

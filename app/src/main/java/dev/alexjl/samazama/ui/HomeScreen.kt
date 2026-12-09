@@ -10,16 +10,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,7 +25,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,7 +58,6 @@ import dev.alexjl.samazama.ui.icons.open_in_new
 import dev.alexjl.samazama.ui.icons.search
 
 private val ProfilePictureSize = 72.dp
-private val ProfileSummaryHeight = 160.dp
 
 private val PlaceholderProfile =
     UserProfile(id = 0, name = "", imageUrl = DEFAULT_PROFILE_IMAGE_URL)
@@ -73,11 +66,9 @@ private val PlaceholderProfile =
 fun HomeScreen(
     loggedIn: Result<Boolean>?,
     profile: UserProfile?,
-    onProfileClick: () -> Unit,
     onShelfClick: (BookShelf) -> Unit,
     onLogInClick: () -> Unit,
     onRetryProfile: () -> Unit,
-    onRankingsClick: () -> Unit,
     onSearchClick: () -> Unit,
     modifier: Modifier = Modifier,
     refreshing: Boolean = false,
@@ -105,7 +96,6 @@ fun HomeScreen(
                 val loadingLabel = stringResource(R.string.loading_profile)
                 ProfileSummary(
                     profile = null,
-                    onClick = null,
                     modifier = Modifier.clearAndSetSemantics {
                         contentDescription = loadingLabel
                         progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
@@ -119,7 +109,6 @@ fun HomeScreen(
             )
             profile != null -> ProfileSummary(
                 profile = profile,
-                onClick = onProfileClick,
                 onShelfClick = onShelfClick
             )
             else -> ProfilePlaceholder(
@@ -128,9 +117,6 @@ fun HomeScreen(
                 onAction = onLogInClick
             )
         }
-        SectionHeader(stringResource(R.string.discover))
-        SectionLink(stringResource(R.string.rankings), onClick = onRankingsClick)
-        SectionLink(stringResource(R.string.search), onClick = onSearchClick)
         SectionHeader(stringResource(R.string.other))
         SectionLink(
             label = stringResource(R.string.visit_bookmeter),
@@ -156,7 +142,6 @@ private fun ProfilePlaceholder(
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         ProfileSummary(
             profile = PlaceholderProfile,
-            onClick = null,
             modifier = Modifier
                 .alpha(0.25f)
                 .clearAndSetSemantics {}
@@ -186,11 +171,9 @@ private fun ProfilePlaceholder(
 @Composable
 private fun ProfileSummary(
     profile: UserProfile?,
-    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     onShelfClick: ((BookShelf) -> Unit)? = null
 ) {
-    val profileLabel = stringResource(R.string.profile)
     val skeletonAlpha: (() -> Float)? = if (profile == null) {
         val pulse = rememberInfiniteTransition(label = "skeleton").animateFloat(
             initialValue = 1f,
@@ -202,27 +185,13 @@ private fun ProfileSummary(
     } else {
         null
     }
-    Row(
+    Column(
         modifier = modifier
-            .heightIn(min = ProfileSummaryHeight)
+            .fillMaxWidth()
             .padding(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .width(ProfilePictureSize + 16.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .then(
-                    if (onClick != null) {
-                        Modifier.clickable(onClickLabel = profileLabel, onClick = onClick)
-                    } else {
-                        Modifier
-                    }
-                )
-                .padding(vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             if (skeletonAlpha != null) {
                 Box(
                     modifier = Modifier
@@ -232,11 +201,10 @@ private fun ProfileSummary(
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                 )
                 TextSkeleton(
-                    style = MaterialTheme.typography.labelLarge,
-                    width = ProfilePictureSize - 16.dp,
+                    style = MaterialTheme.typography.headlineSmall,
+                    width = 160.dp,
                     alpha = skeletonAlpha,
-                    modifier = Modifier.padding(top = 8.dp),
-                    minLines = 2
+                    modifier = Modifier.padding(start = 16.dp)
                 )
             } else if (profile != null) {
                 AsyncImage(
@@ -250,60 +218,39 @@ private fun ProfileSummary(
                 )
                 Text(
                     text = profile.name,
-                    modifier = Modifier.padding(top = 8.dp),
-                    style = MaterialTheme.typography.labelLarge,
-                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(start = 16.dp),
+                    style = MaterialTheme.typography.headlineSmall,
                     overflow = TextOverflow.Ellipsis,
-                    minLines = 2,
                     maxLines = 2
                 )
             }
         }
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            val cardModifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-            Row(
-                modifier = Modifier.height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                BookCountCard(BookShelf.READ, profile?.readCount, skeletonAlpha, onShelfClick, cardModifier)
-                BookCountCard(BookShelf.READING, profile?.readingCount, skeletonAlpha, onShelfClick, cardModifier)
-            }
-            Row(
-                modifier = Modifier.height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                BookCountCard(BookShelf.STACKED, profile?.stackedCount, skeletonAlpha, onShelfClick, cardModifier)
-                BookCountCard(BookShelf.WISH, profile?.wishCount, skeletonAlpha, onShelfClick, cardModifier)
+        Row(modifier = Modifier.fillMaxWidth()) {
+            listOf(
+                BookShelf.READ to profile?.readCount,
+                BookShelf.READING to profile?.readingCount,
+                BookShelf.STACKED to profile?.stackedCount,
+                BookShelf.WISH to profile?.wishCount,
+            ).forEach { (shelf, count) ->
+                BookCount(
+                    labelRes = shelf.labelRes,
+                    count = count,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .then(
+                            if (onShelfClick != null) {
+                                Modifier.clickable { onShelfClick(shelf) }
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    skeletonAlpha = skeletonAlpha
+                )
             }
         }
-    }
-}
-
-@Composable
-private fun BookCountCard(
-    shelf: BookShelf,
-    count: Int?,
-    skeletonAlpha: (() -> Float)?,
-    onShelfClick: ((BookShelf) -> Unit)?,
-    modifier: Modifier = Modifier
-) {
-    val content: @Composable ColumnScope.() -> Unit = {
-        BookCount(
-            labelRes = shelf.labelRes,
-            count = count,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            skeletonAlpha = skeletonAlpha
-        )
-    }
-    if (onShelfClick != null) {
-        OutlinedCard(onClick = { onShelfClick(shelf) }, modifier = modifier, content = content)
-    } else {
-        OutlinedCard(modifier = modifier, content = content)
     }
 }
 
@@ -339,11 +286,9 @@ private fun HomeScreenPreview() {
         HomeScreen(
             loggedIn = Result.success(true),
             profile = sampleUserProfile,
-            onProfileClick = {},
             onShelfClick = {},
             onLogInClick = {},
             onRetryProfile = {},
-            onRankingsClick = {},
             onSearchClick = {}
         )
     }
@@ -356,11 +301,9 @@ private fun LoadingHomeScreenPreview() {
         HomeScreen(
             loggedIn = null,
             profile = null,
-            onProfileClick = {},
             onShelfClick = {},
             onLogInClick = {},
             onRetryProfile = {},
-            onRankingsClick = {},
             onSearchClick = {}
         )
     }
@@ -373,11 +316,9 @@ private fun LoggedOutHomeScreenPreview() {
         HomeScreen(
             loggedIn = Result.success(false),
             profile = null,
-            onProfileClick = {},
             onShelfClick = {},
             onLogInClick = {},
             onRetryProfile = {},
-            onRankingsClick = {},
             onSearchClick = {}
         )
     }

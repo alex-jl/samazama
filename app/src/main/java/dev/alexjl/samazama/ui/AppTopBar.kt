@@ -29,6 +29,7 @@ fun AppTopBar(
     modifier: Modifier = Modifier,
     actions: @Composable RowScope.() -> Unit = {},
     titleContent: (@Composable () -> Unit)? = null,
+    centerTitle: (@Composable () -> Unit)? = null,
     sections: @Composable ColumnScope.() -> Unit = {}
 ) {
     Column(modifier = modifier.animateContentSize()) {
@@ -45,7 +46,9 @@ fun AppTopBar(
             }
         } else {
             CenterAlignedTopAppBar(
-                title = { Text(text = title, overflow = TextOverflow.Ellipsis, maxLines = 1) },
+                title = centerTitle ?: {
+                    Text(text = title, overflow = TextOverflow.Ellipsis, maxLines = 1)
+                },
                 actions = actions,
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent,
@@ -64,6 +67,7 @@ internal fun AppScreen(
     modifier: Modifier = Modifier,
     topBarActions: @Composable RowScope.() -> Unit = {},
     topBarContent: (@Composable () -> Unit)? = null,
+    topBarTitle: (@Composable () -> Unit)? = null,
     topBarSections: @Composable ColumnScope.() -> Unit = {},
     refreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
@@ -74,6 +78,7 @@ internal fun AppScreen(
             title = title,
             actions = topBarActions,
             titleContent = topBarContent,
+            centerTitle = topBarTitle,
             sections = topBarSections
         )
         if (onRefresh != null) {
