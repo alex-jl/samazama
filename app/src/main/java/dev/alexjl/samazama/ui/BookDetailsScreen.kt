@@ -5,6 +5,7 @@ import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,14 +23,11 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -41,7 +39,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -56,6 +55,7 @@ import dev.alexjl.samazama.data.BookEdition
 import dev.alexjl.samazama.data.BookReview
 import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.sampleBookDetails
+import dev.alexjl.samazama.ui.icons.chevron_right
 import dev.alexjl.samazama.ui.icons.menu_book
 import dev.alexjl.samazama.ui.icons.open_in_new
 import dev.alexjl.samazama.ui.icons.two_pager
@@ -181,13 +181,13 @@ private fun BookDetailsContent(
             registrationCount = details.registrationCount
         )
         if (details.editions.isNotEmpty() || currentEdition != BookEdition(details.id)) {
-            item { SectionHeader(stringResource(R.string.editions)) }
             item {
                 EditionList(
                     editions = (listOf(currentEdition) + details.editions)
                         .sortedByDescending { it.registrationCount ?: -1 },
                     selectedId = details.id,
-                    onEditionClick = onEditionClick
+                    onEditionClick = onEditionClick,
+                    modifier = Modifier.padding(top = 8.dp)
                 )
             }
         }
@@ -382,13 +382,12 @@ private fun EditionList(
     onEditionClick: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier.selectableGroup()) {
+    Column(modifier = modifier.padding(horizontal = 8.dp)) {
         editions.forEach { edition ->
-            val selected = edition.id == selectedId
             EditionEntry(
                 edition = edition,
-                selected = selected,
-                onClick = { if (!selected) onEditionClick(edition.id) }
+                selected = edition.id == selectedId,
+                onClick = { onEditionClick(edition.id) }
             )
         }
     }
@@ -422,11 +421,19 @@ private fun EditionEntry(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
-            .padding(horizontal = EdgePadding),
+            .clip(RoundedCornerShape(12.dp))
+            .then(
+                if (selected) {
+                    Modifier
+                        .background(MaterialTheme.colorScheme.secondaryContainer)
+                        .semantics { this.selected = true }
+                } else {
+                    Modifier.clickable(onClick = onClick)
+                }
+            )
+            .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        RadioButton(selected = selected, onClick = null)
         val format = edition.format ?: stringResource(R.string.unknown_format)
         val secondaryColor = MaterialTheme.colorScheme.onSurfaceVariant
         Text(
@@ -439,9 +446,12 @@ private fun EditionEntry(
                     }
                 }
             },
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 12.dp),
+            modifier = Modifier.weight(1f),
+            color = if (selected) {
+                MaterialTheme.colorScheme.onSecondaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
             style = MaterialTheme.typography.bodyMedium,
             overflow = TextOverflow.Ellipsis,
             maxLines = 1
@@ -451,6 +461,19 @@ private fun EditionEntry(
                 count = edition.registrationCount,
                 modifier = Modifier.padding(start = 8.dp)
             )
+        }
+        Box(
+            modifier = Modifier
+                .padding(start = 4.dp)
+                .size(24.dp)
+        ) {
+            if (!selected) {
+                Icon(
+                    imageVector = chevron_right,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

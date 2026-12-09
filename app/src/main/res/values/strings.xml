@@ -90,7 +90,6 @@
     <string name="links">Links</string>
     <string name="read_sample">Read a sample</string>
     <string name="open_in_hoshi">Open in Hoshi Reader</string>
-    <string name="editions">Editions</string>
     <string name="unknown_format">Unknown format</string>
     <string name="reviews_with_count">Reviews (%1$s)</string>
     <string name="no_reviews">No reviews yet.</string>
