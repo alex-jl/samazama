@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SecondaryScrollableTabRow
@@ -136,6 +137,7 @@ fun BookDetailsScreen(
                         .alpha(0f)
                         .clearAndSetSemantics {}
                 )
+                HorizontalDivider()
             } else if (shown.editions.isNotEmpty() || shown.format != null) {
                 EditionTabs(
                     editions = (listOf(shown.currentEdition) + shown.editions)
@@ -143,6 +145,7 @@ fun BookDetailsScreen(
                     selectedId = viewModel.bookId,
                     onEditionClick = onEditionClick
                 )
+                HorizontalDivider()
             }
         },
         refreshing = viewModel.details.refreshing,

@@ -13,7 +13,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -33,33 +32,31 @@ fun AppTopBar(
     actions: @Composable RowScope.() -> Unit = {},
     sections: @Composable ColumnScope.() -> Unit = {}
 ) {
-    Surface(modifier = modifier, color = MaterialTheme.colorScheme.primaryContainer) {
-        Column(modifier = Modifier.animateContentSize()) {
-            val colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                titleContentColor = MaterialTheme.colorScheme.primary,
-            )
-            val titleText: @Composable () -> Unit = {
-                Text(text = title, overflow = TextOverflow.Ellipsis, maxLines = 1)
-            }
-            val navigationIcon: @Composable () -> Unit = {
-                if (onBackClick != null) {
-                    IconButton(onClick = onBackClick) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            stringResource(R.string.back)
-                        )
-                    }
+    Column(modifier = modifier.animateContentSize()) {
+        val colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = Color.Transparent,
+            titleContentColor = MaterialTheme.colorScheme.primary,
+        )
+        val titleText: @Composable () -> Unit = {
+            Text(text = title, overflow = TextOverflow.Ellipsis, maxLines = 1)
+        }
+        val navigationIcon: @Composable () -> Unit = {
+            if (onBackClick != null) {
+                IconButton(onClick = onBackClick) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        stringResource(R.string.back)
+                    )
                 }
             }
-            CenterAlignedTopAppBar(
-                title = titleText,
-                navigationIcon = navigationIcon,
-                actions = actions,
-                colors = colors
-            )
-            sections()
         }
+        CenterAlignedTopAppBar(
+            title = titleText,
+            navigationIcon = navigationIcon,
+            actions = actions,
+            colors = colors
+        )
+        sections()
     }
 }
 
