@@ -34,13 +34,11 @@ import dev.alexjl.samazama.data.sampleBooks
 @Composable
 fun BookRankingScreen(
     viewModel: BookRankingViewModel,
-    onBackClick: () -> Unit,
     onBookClick: (Book) -> Unit,
     modifier: Modifier = Modifier
 ) {
     AppScreen(
-        title = stringResource(R.string.rankings),
-        onBackClick = onBackClick,
+        title = stringResource(R.string.book_rankings),
         modifier = modifier,
         refreshing = viewModel.rankings.refreshing,
         onRefresh = viewModel.rankings::refresh,

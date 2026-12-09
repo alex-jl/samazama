@@ -157,6 +157,7 @@ fun MyApp(
             launchSingleTop = true
         }
     }
+    var focusSearch by remember { mutableStateOf(false) }
     val openBook = { id: Int -> navController.navigate(BookRoute(id)) }
     val openAuthor = { name: String -> navController.navigate(AuthorRoute(name)) }
     val openShelf = { userId: Int, shelf: BookShelf ->
@@ -205,7 +206,10 @@ fun MyApp(
                     onProfileClick = { openTab(ProfileRoute) },
                     onShelfClick = { shelf -> SessionStore.profile?.let { openShelf(it.id, shelf) } },
                     onRankingsClick = { navController.navigate(RankingsRoute) },
-                    onSearchClick = { openTab(SearchRoute) }
+                    onSearchClick = {
+                        focusSearch = true
+                        openTab(SearchRoute)
+                    }
                 )
             }
             composable<RankingsRoute> {
@@ -213,13 +217,11 @@ fun MyApp(
                     viewModel = viewModel(viewModelStoreOwner = checkNotNull(appScope)) {
                         BookRankingViewModel(createSavedStateHandle())
                     },
-                    onBackClick = goBack,
                     onBookClick = { openBook(it.id) }
                 )
             }
             composable<ProfileRoute> {
                 ProfileScreen(
-                    onBackClick = goBack,
                     onLogInClick = { navController.navigate(LoginRoute) },
                     onShelfClick = { shelf -> SessionStore.profile?.let { openShelf(it.id, shelf) } }
                 )
@@ -230,13 +232,11 @@ fun MyApp(
                     viewModel = viewModel {
                         BookShelfViewModel(route.userId, route.shelf, createSavedStateHandle())
                     },
-                    onBackClick = goBack,
                     onBookClick = { openBook(it.id) }
                 )
             }
             composable<LoginRoute> {
                 LoginScreen(
-                    onBackClick = goBack,
                     onLoggedIn = {
                         SessionStore.reload()
                         goBack()
@@ -248,7 +248,8 @@ fun MyApp(
                     viewModel = viewModel(viewModelStoreOwner = checkNotNull(appScope)) {
                         SearchViewModel(createSavedStateHandle())
                     },
-                    onBackClick = goBack,
+                    focusSearchField = focusSearch,
+                    onSearchFieldFocused = { focusSearch = false },
                     onBookClick = { openBook(it.id) }
                 )
             }
@@ -264,8 +265,7 @@ fun MyApp(
                     syncLoggingIn = SyncStore.loggingIn,
                     syncLogInFailed = SyncStore.logInFailed,
                     onSyncLogInClick = { SyncStore.logIn(context) },
-                    onSyncLogOutClick = { SyncStore.logOut(context) },
-                    onBackClick = goBack
+                    onSyncLogOutClick = { SyncStore.logOut(context) }
                 )
             }
             composable<BookRoute> { entry ->
@@ -273,7 +273,6 @@ fun MyApp(
                 var bookId by rememberSaveable { mutableIntStateOf(route.id) }
                 BookDetailsScreen(
                     viewModel = viewModel(key = "book-$bookId") { BookDetailsViewModel(bookId) },
-                    onBackClick = goBack,
                     onEditionClick = { bookId = it },
                     onAuthorClick = openAuthor
                 )
@@ -282,7 +281,6 @@ fun MyApp(
                 val route = entry.toRoute<AuthorRoute>()
                 AuthorDetailsScreen(
                     viewModel = viewModel { AuthorDetailsViewModel(route.name) },
-                    onBackClick = goBack,
                     onBookClick = { openBook(it.id) }
                 )
             }

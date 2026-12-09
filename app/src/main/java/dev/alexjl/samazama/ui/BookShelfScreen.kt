@@ -16,13 +16,11 @@ import dev.alexjl.samazama.data.sampleBooks
 @Composable
 fun BookShelfScreen(
     viewModel: BookShelfViewModel,
-    onBackClick: () -> Unit,
     onBookClick: (Book) -> Unit,
     modifier: Modifier = Modifier
 ) {
     AppScreen(
-        title = stringResource(viewModel.shelf.labelRes),
-        onBackClick = onBackClick,
+        title = stringResource(viewModel.shelf.titleRes),
         modifier = modifier,
         refreshing = viewModel.books.refreshing,
         onRefresh = viewModel.books::refresh
@@ -73,6 +71,14 @@ internal val BookShelf.labelRes: Int
         BookShelf.READING -> R.string.count_reading
         BookShelf.STACKED -> R.string.count_owned
         BookShelf.WISH -> R.string.count_wish
+    }
+
+private val BookShelf.titleRes: Int
+    @StringRes get() = when (this) {
+        BookShelf.READ -> R.string.completed_books
+        BookShelf.READING -> R.string.in_progress_books
+        BookShelf.STACKED -> R.string.owned_books
+        BookShelf.WISH -> R.string.want_to_read_books
     }
 
 @Preview(showBackground = true, widthDp = 320, heightDp = 480)

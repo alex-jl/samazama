@@ -29,13 +29,11 @@ private val AwardYearWidth = 56.dp
 @Composable
 fun AuthorDetailsScreen(
     viewModel: AuthorDetailsViewModel,
-    onBackClick: () -> Unit,
     onBookClick: (Book) -> Unit,
     modifier: Modifier = Modifier
 ) {
     AppScreen(
         title = stringResource(R.string.author_details),
-        onBackClick = onBackClick,
         modifier = modifier,
         refreshing = viewModel.details.refreshing,
         onRefresh = viewModel.details::refresh

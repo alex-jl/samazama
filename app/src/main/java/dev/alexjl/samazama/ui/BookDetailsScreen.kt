@@ -106,13 +106,9 @@ private fun storeHost(url: String): String? {
     return target.host
 }
 
-private fun mainTitle(title: String): String =
-    IMPRINT_SUFFIX.find(title)?.range?.first?.let { title.substring(0, it) } ?: title
-
 @Composable
 fun BookDetailsScreen(
     viewModel: BookDetailsViewModel,
-    onBackClick: () -> Unit,
     onEditionClick: (Int) -> Unit,
     onAuthorClick: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -124,10 +120,9 @@ fun BookDetailsScreen(
     }
     val shown = loaded ?: lastLoaded
     AppScreen(
-        title = shown?.let { mainTitle(it.title) }.orEmpty(),
-        onBackClick = onBackClick,
+        title = "",
         modifier = modifier,
-        topBarSections = {
+        topBarContent = {
             if (shown == null) {
                 EditionTabs(
                     editions = listOf(PlaceholderEdition),
@@ -137,7 +132,6 @@ fun BookDetailsScreen(
                         .alpha(0f)
                         .clearAndSetSemantics {}
                 )
-                HorizontalDivider()
             } else if (shown.editions.isNotEmpty() || shown.format != null) {
                 EditionTabs(
                     editions = (listOf(shown.currentEdition) + shown.editions)
@@ -145,9 +139,9 @@ fun BookDetailsScreen(
                     selectedId = viewModel.bookId,
                     onEditionClick = onEditionClick
                 )
-                HorizontalDivider()
             }
         },
+        topBarSections = { HorizontalDivider() },
         refreshing = viewModel.details.refreshing,
         onRefresh = viewModel.details::refresh
     ) {

@@ -35,7 +35,6 @@ import dev.alexjl.samazama.data.sampleUserProfile
 
 @Composable
 fun ProfileScreen(
-    onBackClick: () -> Unit,
     onLogInClick: () -> Unit,
     onShelfClick: (BookShelf) -> Unit,
     modifier: Modifier = Modifier
@@ -43,7 +42,6 @@ fun ProfileScreen(
     ProfileContent(
         loggedIn = SessionStore.loggedIn,
         profile = SessionStore.profile,
-        onBackClick = onBackClick,
         onLogInClick = onLogInClick,
         onShelfClick = onShelfClick,
         onRetry = SessionStore::reload,
@@ -57,7 +55,6 @@ fun ProfileScreen(
 private fun ProfileContent(
     loggedIn: Result<Boolean>?,
     profile: UserProfile?,
-    onBackClick: () -> Unit,
     onLogInClick: () -> Unit,
     onShelfClick: (BookShelf) -> Unit,
     onRetry: () -> Unit,
@@ -66,7 +63,6 @@ private fun ProfileContent(
     onRefresh: (() -> Unit)? = null
 ) = AppScreen(
     title = stringResource(R.string.profile),
-    onBackClick = onBackClick,
     modifier = modifier,
     refreshing = refreshing,
     onRefresh = onRefresh
@@ -167,7 +163,7 @@ private fun LoggedOutProfile(onLogInClick: () -> Unit) {
 @Composable
 private fun LoggedOutProfilePreview() {
     BookPreviewTheme {
-        ProfileContent(Result.success(false), null, {}, {}, {}, {})
+        ProfileContent(Result.success(false), null, {}, {}, {})
     }
 }
 
@@ -175,6 +171,6 @@ private fun LoggedOutProfilePreview() {
 @Composable
 private fun LoggedInProfilePreview() {
     BookPreviewTheme {
-        ProfileContent(Result.success(true), sampleUserProfile, {}, {}, {}, {})
+        ProfileContent(Result.success(true), sampleUserProfile, {}, {}, {})
     }
 }

@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -60,6 +61,7 @@ import dev.alexjl.samazama.data.UserProfile
 import dev.alexjl.samazama.data.sampleUserProfile
 import dev.alexjl.samazama.ui.icons.chevron_right
 import dev.alexjl.samazama.ui.icons.open_in_new
+import dev.alexjl.samazama.ui.icons.search
 
 private val ProfilePictureSize = 72.dp
 private val ProfileSummaryHeight = 160.dp
@@ -81,9 +83,13 @@ fun HomeScreen(
     refreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null
 ) = AppScreen(
-    title = stringResource(R.string.home),
-    onBackClick = null,
+    title = stringResource(R.string.my_books),
     modifier = modifier,
+    topBarActions = {
+        IconButton(onClick = onSearchClick) {
+            Icon(search, stringResource(R.string.search))
+        }
+    },
     refreshing = refreshing,
     onRefresh = onRefresh
 ) {

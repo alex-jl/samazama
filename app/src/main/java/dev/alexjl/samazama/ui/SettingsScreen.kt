@@ -42,11 +42,9 @@ fun SettingsScreen(
     syncLogInFailed: Boolean,
     onSyncLogInClick: () -> Unit,
     onSyncLogOutClick: () -> Unit,
-    onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) = AppScreen(
     title = stringResource(R.string.settings),
-    onBackClick = onBackClick,
     modifier = modifier
 ) {
     Column(
@@ -155,8 +153,7 @@ private fun SettingsScreenPreview() {
             syncLoggingIn = false,
             syncLogInFailed = false,
             onSyncLogInClick = {},
-            onSyncLogOutClick = {},
-            onBackClick = {}
+            onSyncLogOutClick = {}
         )
     }
 }

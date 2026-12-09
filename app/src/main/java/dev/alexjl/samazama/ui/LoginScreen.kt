@@ -21,12 +21,10 @@ import kotlinx.coroutines.launch
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun LoginScreen(
-    onBackClick: () -> Unit,
     onLoggedIn: () -> Unit,
     modifier: Modifier = Modifier
 ) = AppScreen(
     title = stringResource(R.string.log_in),
-    onBackClick = onBackClick,
     modifier = modifier
 ) {
     val scope = rememberCoroutineScope()

@@ -24,6 +24,12 @@
     <string name="count_reading">In Progress</string>
     <string name="count_owned">Owned</string>
     <string name="count_wish">Want to read</string>
+    <string name="my_books">My Books</string>
+    <string name="book_rankings">Book Rankings</string>
+    <string name="completed_books">Completed Books</string>
+    <string name="in_progress_books">In Progress</string>
+    <string name="owned_books">Owned Books</string>
+    <string name="want_to_read_books">Want to Read</string>
     <string name="discover">Discover</string>
     <string name="rankings">Rankings</string>
     <string name="about_unofficial">%1$s is an unofficial client for Bookmeter (読書メーター). It is not affiliated with or endorsed by Bookmeter.</string>
@@ -37,7 +43,6 @@
     <string name="period_week">Weekly</string>
     <string name="period_month">Monthly</string>
     <string name="menu">Menu</string>
-    <string name="back">Back</string>
     <string name="home">Home</string>
     <string name="search">Search</string>
     <string name="settings">Settings</string>
@@ -46,6 +51,7 @@
     <string name="dark_mode_off">Off</string>
     <string name="dark_mode_on">On</string>
     <string name="search_hint">Search books</string>
+    <string name="search_prompt">Find books by title or author</string>
     <string name="clear">Clear</string>
     <string name="searching">Searching...</string>
     <string name="failed_to_search">Unable to load the search results.</string>
