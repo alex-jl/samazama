@@ -5,29 +5,21 @@ import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyGridScope
-import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -39,16 +31,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -60,18 +55,14 @@ import dev.alexjl.samazama.data.BookReview
 import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.sampleBookDetails
 import dev.alexjl.samazama.ui.icons.bookmarks
-import dev.alexjl.samazama.ui.icons.menu_book
-import dev.alexjl.samazama.ui.icons.open_in_new
+import dev.alexjl.samazama.ui.icons.kid_star
+import dev.alexjl.samazama.ui.icons.newsstand
+import dev.alexjl.samazama.ui.icons.shopping_cart
 import dev.alexjl.samazama.ui.icons.two_pager
 import java.text.NumberFormat
 import java.time.LocalDate
 
 private val EdgePadding = 16.dp
-private val CardWidth = 220.dp
-private val CardHeight = 64.dp
-private val CardSpacing = 8.dp
-
-private data class BookLink(val label: String, val url: String)
 
 private val BookDetails.currentEdition: BookEdition
     get() = BookEdition(id, format, publisher, registrationCount)
@@ -101,6 +92,17 @@ private fun formatLabel(format: String?): String {
     return FormatLabels[format]?.let { stringResource(it) } ?: format
 }
 
+private val RedirectParams = listOf("vc_url", "pc")
+
+private fun storeHost(url: String): String? {
+    val uri = url.toUri()
+    val target = RedirectParams.firstNotNullOfOrNull { uri.getQueryParameter(it) }
+        ?.toUri()
+        ?.takeIf { it.host != null }
+        ?: uri
+    return target.host
+}
+
 private fun mainTitle(title: String): String =
     IMPRINT_SUFFIX.find(title)?.range?.first?.let { title.substring(0, it) } ?: title
 
@@ -122,7 +124,6 @@ fun BookDetailsScreen(
         title = shown?.let { mainTitle(it.title) } ?: stringResource(R.string.book_details),
         onBackClick = onBackClick,
         modifier = modifier,
-        topBarActions = { HoshiButton(viewModel.bookId) },
         topBarSections = {
             if (shown != null && (shown.editions.isNotEmpty() || shown.format != null)) {
                 EditionTabs(
@@ -172,16 +173,75 @@ fun BookDetailsScreen(
     }
 }
 
+private const val DisabledAlpha = 0.38f
+
+private data class BookAction(val label: String, val icon: ImageVector, val onClick: (() -> Unit)?)
+
 @Composable
-private fun HoshiButton(bookId: Int) {
+private fun BookActions(details: BookDetails, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val intent = remember(bookId) {
-        Intent(Intent.ACTION_VIEW, "hoshi://bookmeter/books/$bookId".toUri())
+    val uriHandler = LocalUriHandler.current
+    val hoshiIntent = remember(details.id) {
+        Intent(Intent.ACTION_VIEW, "hoshi://bookmeter/books/${details.id}".toUri())
     }
-    val installed = remember(intent) { intent.resolveActivity(context.packageManager) != null }
-    if (installed) {
-        IconButton(onClick = { context.startActivity(intent) }) {
-            Icon(menu_book, stringResource(R.string.open_in_hoshi))
+    val hoshiInstalled = remember(hoshiIntent) {
+        hoshiIntent.resolveActivity(context.packageManager) != null
+    }
+    fun storeAction(label: String, icon: ImageVector, host: String): BookAction {
+        val store = details.stores.firstOrNull { storeHost(it.url)?.endsWith(host) == true }
+        return BookAction(label, icon, store?.let { { uriHandler.openUri(it.url) } })
+    }
+    val actions = listOf(
+        BookAction(
+            stringResource(R.string.hoshi),
+            kid_star,
+            if (hoshiInstalled) ({ context.startActivity(hoshiIntent) }) else null
+        ),
+        BookAction(
+            stringResource(R.string.sample),
+            two_pager,
+            details.trialUrl?.let { { uriHandler.openUri(it) } }
+        ),
+        storeAction(stringResource(R.string.bookwalker), newsstand, "bookwalker.jp"),
+        storeAction(stringResource(R.string.amazon), shopping_cart, "amazon.co.jp")
+    )
+    Row(modifier = modifier.padding(horizontal = EdgePadding, vertical = 8.dp)) {
+        actions.forEach { action ->
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .alpha(if (action.onClick != null) 1f else DisabledAlpha)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(
+                        enabled = action.onClick != null,
+                        role = Role.Button,
+                        onClick = { action.onClick?.invoke() }
+                    )
+                    .padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 56.dp, height = 32.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = action.icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    text = action.label,
+                    modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelMedium,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1
+                )
+            }
         }
     }
 }
@@ -223,15 +283,7 @@ private fun BookDetailsContent(
                 )
             }
         }
-        if (details.trialUrl != null || details.stores.isNotEmpty()) {
-            item { SectionHeader(stringResource(R.string.links)) }
-            item {
-                val sample = details.trialUrl?.let {
-                    BookLink(stringResource(R.string.read_sample), it)
-                }
-                LinkGrid(listOfNotNull(sample) + details.stores.map { BookLink(it.name, it.url) })
-            }
-        }
+        item { BookActions(details) }
         item {
             val reviewCount = details.reviewCount ?: details.reviews.totalCount
             SectionHeader(
@@ -337,15 +389,17 @@ private fun BookHeader(
                 if (authors.isNotEmpty() || details.publisher != null) {
                     FlowRow(
                         modifier = Modifier.padding(top = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        authors.forEach { author ->
+                        authors.forEachIndexed { index, author ->
                             Text(
                                 text = author,
-                                modifier = Modifier.clickable(
-                                    onClickLabel = stringResource(R.string.view_author),
-                                    onClick = { onAuthorClick(author) }
-                                ),
+                                modifier = Modifier
+                                    .padding(end = if (index < authors.lastIndex) 6.dp else 0.dp)
+                                    .clickable(
+                                        onClickLabel = stringResource(R.string.view_author),
+                                        onClick = { onAuthorClick(author) }
+                                    ),
                                 color = MaterialTheme.colorScheme.primary,
                                 style = MaterialTheme.typography.bodyLarge
                             )
@@ -355,7 +409,7 @@ private fun BookHeader(
                                 text = if (authors.isEmpty()) {
                                     details.publisher
                                 } else {
-                                    "·  ${details.publisher}"
+                                    "· ${details.publisher}"
                                 },
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodyLarge
@@ -374,45 +428,6 @@ private fun BookHeader(
                 ),
                 modifier = Modifier.padding(top = 12.dp),
                 icon = two_pager
-            )
-        }
-    }
-}
-
-@Composable
-private fun LinkGrid(links: List<BookLink>, modifier: Modifier = Modifier) {
-    CardGrid(itemCount = links.size, modifier = modifier) {
-        items(links) { link -> LinkEntry(link) }
-    }
-}
-
-@Composable
-private fun LinkEntry(link: BookLink, modifier: Modifier = Modifier) {
-    val uriHandler = LocalUriHandler.current
-    OutlinedCard(
-        onClick = { uriHandler.openUri(link.url) },
-        modifier = modifier.width(CardWidth)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = link.label,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleSmall,
-                overflow = TextOverflow.Ellipsis,
-                maxLines = 1
-            )
-            Icon(
-                imageVector = open_in_new,
-                contentDescription = null,
-                modifier = Modifier
-                    .padding(start = 8.dp)
-                    .size(20.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -484,23 +499,6 @@ private fun EditionTabLabel(edition: BookEdition) {
             }
         }
     }
-}
-
-@Composable
-private fun CardGrid(
-    itemCount: Int,
-    modifier: Modifier = Modifier,
-    content: LazyGridScope.() -> Unit
-) {
-    val rows = minOf(itemCount, 2)
-    LazyHorizontalGrid(
-        rows = GridCells.Fixed(rows),
-        modifier = modifier.height(CardHeight * rows + CardSpacing * (rows - 1)),
-        contentPadding = PaddingValues(horizontal = EdgePadding),
-        horizontalArrangement = Arrangement.spacedBy(CardSpacing),
-        verticalArrangement = Arrangement.spacedBy(CardSpacing),
-        content = content
-    )
 }
 
 @Preview(showBackground = true, widthDp = 320, heightDp = 720)

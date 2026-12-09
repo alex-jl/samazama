@@ -87,9 +87,10 @@
     <string name="profile">Profile</string>
     <string name="awards">Awards</string>
     <string name="books_with_count">Books (%1$s)</string>
-    <string name="links">Links</string>
-    <string name="read_sample">Read a sample</string>
-    <string name="open_in_hoshi">Open in Hoshi Reader</string>
+    <string name="sample">Sample</string>
+    <string name="hoshi">Hoshi Reader</string>
+    <string name="bookwalker">BookWalker</string>
+    <string name="amazon">Amazon</string>
     <string name="unknown_format">Unknown format</string>
     <string name="format_tankobon">Tankōbon</string>
     <string name="format_softcover">Softcover</string>
