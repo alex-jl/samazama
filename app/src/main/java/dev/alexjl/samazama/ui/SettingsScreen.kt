@@ -3,28 +3,24 @@ package dev.alexjl.samazama.ui
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.alexjl.samazama.R
@@ -59,25 +55,18 @@ fun SettingsScreen(
             .verticalScroll(rememberScrollState())
     ) {
         SectionHeader(stringResource(R.string.dark_mode))
-        Column(modifier = Modifier.selectableGroup()) {
-            ThemeMode.entries.forEach { option ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .selectable(
-                            selected = option == themeMode,
-                            onClick = { onThemeModeChange(option) },
-                            role = Role.RadioButton
-                        )
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        ) {
+            ThemeMode.entries.forEachIndexed { index, option ->
+                SegmentedButton(
+                    selected = option == themeMode,
+                    onClick = { onThemeModeChange(option) },
+                    shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size)
                 ) {
-                    RadioButton(selected = option == themeMode, onClick = null)
-                    Text(
-                        text = stringResource(option.labelRes),
-                        modifier = Modifier.padding(start = 16.dp)
-                    )
+                    Text(stringResource(option.labelRes))
                 }
             }
         }
