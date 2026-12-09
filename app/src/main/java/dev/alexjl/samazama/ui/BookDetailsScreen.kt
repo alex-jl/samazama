@@ -5,7 +5,7 @@ import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,10 +13,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -28,22 +28,26 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.SecondaryScrollableTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -55,7 +59,7 @@ import dev.alexjl.samazama.data.BookEdition
 import dev.alexjl.samazama.data.BookReview
 import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.sampleBookDetails
-import dev.alexjl.samazama.ui.icons.chevron_right
+import dev.alexjl.samazama.ui.icons.bookmarks
 import dev.alexjl.samazama.ui.icons.menu_book
 import dev.alexjl.samazama.ui.icons.open_in_new
 import dev.alexjl.samazama.ui.icons.two_pager
@@ -69,6 +73,37 @@ private val CardSpacing = 8.dp
 
 private data class BookLink(val label: String, val url: String)
 
+private val BookDetails.currentEdition: BookEdition
+    get() = BookEdition(id, format, publisher, registrationCount)
+
+private val FormatLabels = mapOf(
+    "単行本" to R.string.format_tankobon,
+    "単行本（ソフトカバー）" to R.string.format_softcover,
+    "ハードカバー" to R.string.format_hardcover,
+    "ペーパーバック" to R.string.format_paperback,
+    "文庫" to R.string.format_bunko,
+    "新書" to R.string.format_shinsho,
+    "Kindle版" to R.string.format_kindle,
+    "Audible版" to R.string.format_audible,
+    "オーディオCD" to R.string.format_audio_cd,
+    "コミック" to R.string.format_comic,
+    "大型本" to R.string.format_oversized,
+    "ムック" to R.string.format_mook,
+    "雑誌" to R.string.format_magazine,
+    "ボードブック" to R.string.format_board_book,
+    "楽譜" to R.string.format_sheet_music,
+    "その他" to R.string.format_other,
+)
+
+@Composable
+private fun formatLabel(format: String?): String {
+    if (format == null) return stringResource(R.string.unknown_format)
+    return FormatLabels[format]?.let { stringResource(it) } ?: format
+}
+
+private fun mainTitle(title: String): String =
+    IMPRINT_SUFFIX.find(title)?.range?.first?.let { title.substring(0, it) } ?: title
+
 @Composable
 fun BookDetailsScreen(
     viewModel: BookDetailsViewModel,
@@ -77,11 +112,27 @@ fun BookDetailsScreen(
     onAuthorClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val loaded = viewModel.details.result?.getOrNull()
+    var lastLoaded by remember { mutableStateOf(loaded) }
+    LaunchedEffect(loaded) {
+        if (loaded != null) lastLoaded = loaded
+    }
+    val shown = loaded ?: lastLoaded
     AppScreen(
-        title = stringResource(R.string.book_details),
+        title = shown?.let { mainTitle(it.title) } ?: stringResource(R.string.book_details),
         onBackClick = onBackClick,
         modifier = modifier,
         topBarActions = { HoshiButton(viewModel.bookId) },
+        topBarSections = {
+            if (shown != null && (shown.editions.isNotEmpty() || shown.format != null)) {
+                EditionTabs(
+                    editions = (listOf(shown.currentEdition) + shown.editions)
+                        .sortedByDescending { it.registrationCount ?: -1 },
+                    selectedId = viewModel.bookId,
+                    onEditionClick = onEditionClick
+                )
+            }
+        },
         refreshing = viewModel.details.refreshing,
         onRefresh = viewModel.details::refresh
     ) {
@@ -107,7 +158,6 @@ fun BookDetailsScreen(
                         onMoveToShelf = viewModel::moveToShelf,
                         onRemoveFromShelves = viewModel::removeFromShelves,
                         onLogPages = viewModel::logPages,
-                        onEditionClick = onEditionClick,
                         onAuthorClick = onAuthorClick
                     )
                 },
@@ -147,7 +197,6 @@ private fun BookDetailsContent(
     onMoveToShelf: (BookShelf, LocalDate?) -> Unit,
     onRemoveFromShelves: () -> Unit,
     onLogPages: (Int) -> Unit,
-    onEditionClick: (Int) -> Unit,
     onAuthorClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -171,23 +220,6 @@ private fun BookDetailsContent(
                     onMoveToShelf = onMoveToShelf,
                     onRemoveFromShelves = onRemoveFromShelves,
                     onLogPages = onLogPages
-                )
-            }
-        }
-        val currentEdition = BookEdition(
-            id = details.id,
-            format = details.format,
-            publisher = details.publisher,
-            registrationCount = details.registrationCount
-        )
-        if (details.editions.isNotEmpty() || currentEdition != BookEdition(details.id)) {
-            item {
-                EditionList(
-                    editions = (listOf(currentEdition) + details.editions)
-                        .sortedByDescending { it.registrationCount ?: -1 },
-                    selectedId = details.id,
-                    onEditionClick = onEditionClick,
-                    modifier = Modifier.padding(top = 8.dp)
                 )
             }
         }
@@ -302,7 +334,7 @@ private fun BookHeader(
                     )
                 }
                 val authors = details.author.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-                if (authors.isNotEmpty()) {
+                if (authors.isNotEmpty() || details.publisher != null) {
                     FlowRow(
                         modifier = Modifier.padding(top = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -315,6 +347,17 @@ private fun BookHeader(
                                     onClick = { onAuthorClick(author) }
                                 ),
                                 color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                        }
+                        if (details.publisher != null) {
+                            Text(
+                                text = if (authors.isEmpty()) {
+                                    details.publisher
+                                } else {
+                                    "·  ${details.publisher}"
+                                },
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 style = MaterialTheme.typography.bodyLarge
                             )
                         }
@@ -376,19 +419,69 @@ private fun LinkEntry(link: BookLink, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun EditionList(
+private fun EditionTabs(
     editions: List<BookEdition>,
     selectedId: Int,
     onEditionClick: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier.padding(horizontal = 8.dp)) {
-        editions.forEach { edition ->
-            EditionEntry(
-                edition = edition,
-                selected = edition.id == selectedId,
-                onClick = { onEditionClick(edition.id) }
+    BoxWithConstraints(modifier = modifier) {
+        val minTabWidth = maxWidth / editions.size
+        SecondaryScrollableTabRow(
+            selectedTabIndex = editions.indexOfFirst { it.id == selectedId }.coerceAtLeast(0),
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.primary,
+            edgePadding = 0.dp,
+            divider = {}
+        ) {
+            editions.forEach { edition ->
+                val selected = edition.id == selectedId
+                Tab(
+                    selected = selected,
+                    onClick = { if (!selected) onEditionClick(edition.id) },
+                    modifier = Modifier.widthIn(min = minTabWidth),
+                    text = { EditionTabLabel(edition) },
+                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditionTabLabel(edition: BookEdition) {
+    val numberFormat = remember { NumberFormat.getIntegerInstance() }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = formatLabel(edition.format),
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1
+        )
+        if (edition.registrationCount != null) {
+            val description = pluralStringResource(
+                R.plurals.registration_count,
+                edition.registrationCount,
+                edition.registrationCount
             )
+            Row(
+                modifier = Modifier.clearAndSetSemantics { contentDescription = description },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = bookmarks,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .padding(end = 2.dp)
+                        .size(12.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = numberFormat.format(edition.registrationCount),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1
+                )
+            }
         }
     }
 }
@@ -408,74 +501,6 @@ private fun CardGrid(
         verticalArrangement = Arrangement.spacedBy(CardSpacing),
         content = content
     )
-}
-
-@Composable
-private fun EditionEntry(
-    edition: BookEdition,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .then(
-                if (selected) {
-                    Modifier
-                        .background(MaterialTheme.colorScheme.secondaryContainer)
-                        .semantics { this.selected = true }
-                } else {
-                    Modifier.clickable(onClick = onClick)
-                }
-            )
-            .padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        val format = edition.format ?: stringResource(R.string.unknown_format)
-        val secondaryColor = MaterialTheme.colorScheme.onSurfaceVariant
-        Text(
-            text = buildAnnotatedString {
-                append(format)
-                if (edition.publisher != null) {
-                    withStyle(SpanStyle(color = secondaryColor)) {
-                        append(" · ")
-                        append(edition.publisher)
-                    }
-                }
-            },
-            modifier = Modifier.weight(1f),
-            color = if (selected) {
-                MaterialTheme.colorScheme.onSecondaryContainer
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            overflow = TextOverflow.Ellipsis,
-            maxLines = 1
-        )
-        if (edition.registrationCount != null) {
-            RegistrationChip(
-                count = edition.registrationCount,
-                modifier = Modifier.padding(start = 8.dp)
-            )
-        }
-        Box(
-            modifier = Modifier
-                .padding(start = 4.dp)
-                .size(24.dp)
-        ) {
-            if (!selected) {
-                Icon(
-                    imageVector = chevron_right,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
 }
 
 @Preview(showBackground = true, widthDp = 320, heightDp = 720)
@@ -499,7 +524,6 @@ private fun BookDetailsContentPreview() {
             onMoveToShelf = { _, _ -> },
             onRemoveFromShelves = {},
             onLogPages = {},
-            onEditionClick = {},
             onAuthorClick = {}
         )
     }
