@@ -1,6 +1,7 @@
 package dev.alexjl.samazama.api
 
 import android.net.Uri
+import dev.alexjl.samazama.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -11,8 +12,8 @@ import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-private const val SYNC_CLOUD_URL = "https://elegant-mastiff-811.convex.cloud"
-private const val SYNC_SITE_URL = "https://elegant-mastiff-811.convex.site"
+private const val SYNC_CLOUD_URL = BuildConfig.CONVEX_URL
+private const val SYNC_SITE_URL = BuildConfig.CONVEX_SITE_URL
 
 private const val SYNC_APP_RETURN_URL = "$SYNC_SITE_URL/oauth/app-return"
 

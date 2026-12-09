@@ -4,6 +4,24 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+val convexEnvFile = rootProject.file("backend/.env.local")
+
+val convexEnvValues: Map<String, String> by lazy {
+    if (!convexEnvFile.exists()) {
+        throw GradleException("Missing ${convexEnvFile.path}; run `npx convex dev` in backend/ to create it")
+    }
+    convexEnvFile.readLines()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() && !it.startsWith("#") && "=" in it }
+        .associate { line ->
+            val (key, value) = line.split("=", limit = 2)
+            key.trim() to value.substringBefore(" #").trim().removeSurrounding("\"")
+        }
+}
+
+fun convexEnv(key: String): String =
+    convexEnvValues[key] ?: throw GradleException("$key is not set in ${convexEnvFile.path}")
+
 android {
     namespace = "dev.alexjl.samazama"
     compileSdk {
@@ -20,6 +38,9 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "CONVEX_URL", "\"${convexEnv("CONVEX_URL")}\"")
+        buildConfigField("String", "CONVEX_SITE_URL", "\"${convexEnv("CONVEX_SITE_URL")}\"")
     }
 
     buildTypes {
@@ -36,6 +57,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
