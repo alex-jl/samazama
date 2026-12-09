@@ -87,8 +87,18 @@ fun BookDetailsScreen(
                         reviews = viewModel.reviews.state,
                         movingToShelf = viewModel.movingToShelf,
                         shelfMoveFailed = viewModel.shelfMoveFailed,
+                        pageLog = if (viewModel.canLogPages) {
+                            PageLogState(
+                                pagesRead = viewModel.pagesRead,
+                                logging = viewModel.loggingPages,
+                                failed = viewModel.logPagesFailed
+                            )
+                        } else {
+                            null
+                        },
                         onLoadMoreReviews = viewModel.reviews::loadMore,
                         onMoveToShelf = viewModel::moveToShelf,
+                        onLogPages = viewModel::logPages,
                         onEditionClick = onEditionClick,
                         onAuthorClick = onAuthorClick
                     )
@@ -124,8 +134,10 @@ private fun BookDetailsContent(
     reviews: MoreItems<BookReview>,
     movingToShelf: BookShelf?,
     shelfMoveFailed: Boolean,
+    pageLog: PageLogState?,
     onLoadMoreReviews: () -> Unit,
     onMoveToShelf: (BookShelf, LocalDate?) -> Unit,
+    onLogPages: (Int) -> Unit,
     onEditionClick: (Int) -> Unit,
     onAuthorClick: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -138,7 +150,9 @@ private fun BookDetailsContent(
                 details = details,
                 movingToShelf = movingToShelf,
                 shelfMoveFailed = shelfMoveFailed,
+                pageLog = pageLog,
                 onMoveToShelf = onMoveToShelf,
+                onLogPages = onLogPages,
                 onAuthorClick = onAuthorClick
             )
         }
@@ -190,7 +204,9 @@ private fun BookHeader(
     details: BookDetails,
     movingToShelf: BookShelf?,
     shelfMoveFailed: Boolean,
+    pageLog: PageLogState?,
     onMoveToShelf: (BookShelf, LocalDate?) -> Unit,
+    onLogPages: (Int) -> Unit,
     onAuthorClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -244,6 +260,13 @@ private fun BookHeader(
                         moveFailed = shelfMoveFailed,
                         onMoveToShelf = onMoveToShelf,
                         modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
+                if (pageLog != null && details.pageCount != null && details.pageCount > 0) {
+                    LogPagesButton(
+                        state = pageLog,
+                        totalPages = details.pageCount,
+                        onLogPages = onLogPages
                     )
                 }
             }
@@ -397,8 +420,10 @@ private fun BookDetailsContentPreview() {
             reviews = MoreItems(sampleBookDetails.reviews.reviews, hasMore = true),
             movingToShelf = null,
             shelfMoveFailed = false,
+            pageLog = PageLogState(pagesRead = 120),
             onLoadMoreReviews = {},
             onMoveToShelf = { _, _ -> },
+            onLogPages = {},
             onEditionClick = {},
             onAuthorClick = {}
         )

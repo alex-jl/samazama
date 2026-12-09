@@ -2,20 +2,14 @@ package dev.alexjl.samazama.api
 
 import android.net.Uri
 import dev.alexjl.samazama.BuildConfig
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONObject
+import dev.convex.android.ConvexClient
+import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import java.io.IOException
-import java.util.concurrent.TimeUnit
 
-private const val SYNC_CLOUD_URL = BuildConfig.CONVEX_URL
-private const val SYNC_SITE_URL = BuildConfig.CONVEX_SITE_URL
-
-private const val SYNC_APP_RETURN_URL = "$SYNC_SITE_URL/oauth/app-return"
+private const val SYNC_APP_RETURN_URL = "${BuildConfig.CONVEX_SITE_URL}/oauth/app-return"
 
 private const val SIGN_IN_REDIRECT_SCHEME = "samazama"
 private const val SIGN_IN_REDIRECT_HOST = "oauth"
@@ -24,7 +18,8 @@ private const val SIGN_IN_ERROR_PARAM = "convexAuthError"
 
 class SyncServerException(message: String) : IOException(message)
 
-data class GoogleSignIn(val url: String, val state: String)
+@Serializable
+data class GoogleSignIn(@SerialName("redirect") val url: String, val state: String)
 
 data class SyncTokens(
     val accessToken: String,
@@ -37,67 +32,74 @@ sealed interface SignInRedirect {
     data class Error(val error: String) : SignInRedirect
 }
 
-private val client = OkHttpClient.Builder()
-    .connectTimeout(10, TimeUnit.SECONDS)
-    .readTimeout(10, TimeUnit.SECONDS)
-    .build()
+@Serializable
+internal data class TokenBundle(
+    val accessToken: String,
+    val refreshToken: String,
+    val refreshTokenExpiresAt: Double
+) {
+    fun toSyncTokens() = SyncTokens(accessToken, refreshToken, refreshTokenExpiresAt.toLong())
+}
 
-private val JSON_MEDIA_TYPE = "application/json".toMediaType()
-
-private suspend fun runMutation(path: String, args: JSONObject): Any? = withContext(Dispatchers.IO) {
-    val body = JSONObject()
-        .put("path", path)
-        .put("args", args)
-        .put("format", "json")
-        .toString()
-        .toRequestBody(JSON_MEDIA_TYPE)
-    val request = Request.Builder().url("$SYNC_CLOUD_URL/api/mutation").post(body).build()
-    client.newCall(request).execute().use { response ->
-        if (response.code != 200) {
-            throw SyncServerException("$path failed with HTTP ${response.code}")
+@Serializable
+internal data class SignInResult(
+    val status: String,
+    val tokens: TokenBundle? = null,
+    val userError: JsonElement? = null
+) {
+    fun toSyncTokens(): SyncTokens {
+        if (status != "complete" || tokens == null) {
+            throw SyncServerException("Sign-in was rejected: $userError")
         }
-        parseFunctionResult(path, response.body?.string().orEmpty())
+        return tokens.toSyncTokens()
     }
 }
 
-internal fun parseFunctionResult(path: String, json: String): Any? {
-    val result = JSONObject(json)
-    if (result.optString("status") != "success") {
-        throw SyncServerException("$path failed: ${result.optString("errorMessage")}")
-    }
-    return result.opt("value")
+@Serializable
+internal data class RefreshResult(val kind: String, val tokens: TokenBundle? = null) {
+    fun toSyncTokens(): SyncTokens? =
+        when (kind) {
+            "rotated" -> tokens?.toSyncTokens() ?: throw SyncServerException("Refresh gave no tokens")
+            "noSession" -> null
+            else -> throw SyncServerException("Unexpected refresh result: $kind")
+        }
 }
 
-suspend fun startGoogleSignIn(): GoogleSignIn {
-    val value = runMutation(
-        "auth:startSignInWithGoogle",
-        JSONObject().put("redirectTo", SYNC_APP_RETURN_URL)
-    ) as JSONObject
-    return GoogleSignIn(url = value.getString("redirect"), state = value.getString("state"))
+@Serializable
+data class BookProgress(@SerialName("pagesRead") private val pagesReadValue: Double) {
+    val pagesRead: Int get() = pagesReadValue.toInt()
 }
 
-suspend fun completeGoogleSignIn(code: String, state: String): SyncTokens =
-    parseSignInResult(
-        runMutation(
-            "auth:completeSignInWithGoogle",
-            JSONObject().put("code", code).put("state", state)
-        ) as JSONObject
+suspend fun ConvexClient.startGoogleSignIn(): GoogleSignIn =
+    mutation<GoogleSignIn>("auth:startSignInWithGoogle", mapOf("redirectTo" to SYNC_APP_RETURN_URL))
+
+suspend fun ConvexClient.completeGoogleSignIn(code: String, state: String): SyncTokens =
+    mutation<SignInResult>(
+        "auth:completeSignInWithGoogle",
+        mapOf("code" to code, "state" to state)
+    ).toSyncTokens()
+
+suspend fun ConvexClient.refreshSyncSession(refreshToken: String): SyncTokens? =
+    mutation<RefreshResult>("auth:refreshSession", mapOf("refreshToken" to refreshToken))
+        .toSyncTokens()
+
+suspend fun ConvexClient.signOutOfSyncServer(refreshToken: String) {
+    mutation<JsonElement?>("auth:signOut", mapOf("refreshToken" to refreshToken))
+}
+
+// Convex validates these as v.number(), and the client would send an Int as an int64.
+fun ConvexClient.subscribeToBookProgress(bookId: Int): Flow<Result<BookProgress?>> =
+    subscribe("books:get", mapOf("bookmeterId" to bookId.toDouble()))
+
+suspend fun ConvexClient.savePagesRead(bookId: Int, pagesRead: Int, totalPages: Int) {
+    mutation<Double>(
+        "books:setPagesRead",
+        mapOf(
+            "bookmeterId" to bookId.toDouble(),
+            "pagesRead" to pagesRead.toDouble(),
+            "totalPages" to totalPages.toDouble()
+        )
     )
-
-internal fun parseSignInResult(result: JSONObject): SyncTokens {
-    if (result.optString("status") != "complete") {
-        throw SyncServerException("Sign-in was rejected: ${result.optJSONObject("userError")}")
-    }
-    val tokens = result.getJSONObject("tokens")
-    return SyncTokens(
-        accessToken = tokens.getString("accessToken"),
-        refreshToken = tokens.getString("refreshToken"),
-        refreshTokenExpiresAt = tokens.getLong("refreshTokenExpiresAt")
-    )
-}
-
-suspend fun signOutOfSyncServer(refreshToken: String) {
-    runMutation("auth:signOut", JSONObject().put("refreshToken", refreshToken))
 }
 
 fun parseSignInRedirect(uri: Uri): SignInRedirect? {

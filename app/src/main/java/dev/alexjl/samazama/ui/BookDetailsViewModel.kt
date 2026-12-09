@@ -19,6 +19,7 @@ import java.time.LocalDate
 class BookDetailsViewModel(
     val bookId: Int,
     private val session: Session = SessionStore,
+    private val sync: ReadingSync = SyncStore,
     fetchDetails: suspend (bookId: Int) -> BookDetails = ::fetchBookDetails,
     fetchReviews: suspend (bookId: Int, offset: Int) -> BookReviewPage = ::fetchBookReviews,
     private val fetchShelves: suspend (userId: Int, bookId: Int) -> List<BookShelf> =
@@ -46,9 +47,36 @@ class BookDetailsViewModel(
         private set
     var shelfMoveFailed by mutableStateOf(false)
         private set
+    val canLogPages: Boolean get() = sync.loggedIn
+    var pagesRead by mutableStateOf<Int?>(null)
+        private set
+    var loggingPages by mutableStateOf(false)
+        private set
+    var logPagesFailed by mutableStateOf(false)
+        private set
 
     init {
         details.load()
+        if (sync.loggedIn) {
+            viewModelScope.launch {
+                sync.pagesRead(bookId).collect { pagesRead = it }
+            }
+        }
+    }
+
+    fun logPages(newPagesRead: Int) {
+        val totalPages = details.result?.getOrNull()?.pageCount ?: return
+        if (loggingPages || newPagesRead !in 0..totalPages) return
+        loggingPages = true
+        logPagesFailed = false
+        viewModelScope.launch {
+            loadResult(TAG, "Failed to log $newPagesRead pages read") {
+                sync.setPagesRead(bookId, newPagesRead, totalPages)
+            }
+                .onSuccess { pagesRead = newPagesRead }
+                .onFailure { logPagesFailed = true }
+            loggingPages = false
+        }
     }
 
     fun moveToShelf(shelf: BookShelf, readOn: LocalDate?) {

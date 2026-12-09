@@ -73,6 +73,11 @@
     <string name="move_completed_book_message">This removes the book from %1$s, and deletes any reviews and dates you may have set.</string>
     <string name="move">Move</string>
     <string name="cancel">Cancel</string>
+    <string name="log_pages">Log pages</string>
+    <string name="pages_read_label">Pages read</string>
+    <string name="pages_total_suffix">/ %1$,d</string>
+    <string name="log">Log</string>
+    <string name="failed_to_log_pages">Unable to log your pages. Try again.</string>
     <string name="date_finished">Date finished</string>
     <string name="date_unknown">Date unknown</string>
     <string name="unknown">Unknown</string>
@@ -101,6 +106,10 @@
     <plurals name="page_count">
         <item quantity="one">%,d page</item>
         <item quantity="other">%,d pages</item>
+    </plurals>
+    <plurals name="pages_read_of_total">
+        <item quantity="one">%1$,d of %2$,d page read</item>
+        <item quantity="other">%1$,d of %2$,d pages read</item>
     </plurals>
     <plurals name="nice_count">
         <item quantity="one">%,d nice</item>

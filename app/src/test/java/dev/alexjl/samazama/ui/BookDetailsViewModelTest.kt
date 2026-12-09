@@ -152,6 +152,100 @@ class BookDetailsViewModelTest {
     }
 
     @Test
+    fun `loads the pages read when logged in to sync`() {
+        val viewModel = BookDetailsViewModel(
+            bookId = sampleBookDetails.id,
+            session = FakeSession(),
+            sync = FakeReadingSync(pagesRead = 40),
+            fetchDetails = { sampleBookDetails }
+        )
+
+        assertTrue(viewModel.canLogPages)
+        assertEquals(40, viewModel.pagesRead)
+    }
+
+    @Test
+    fun `shows pages read changed elsewhere`() {
+        val sync = FakeReadingSync(pagesRead = 40)
+        val viewModel = BookDetailsViewModel(
+            bookId = sampleBookDetails.id,
+            session = FakeSession(),
+            sync = sync,
+            fetchDetails = { sampleBookDetails }
+        )
+
+        sync.serverPagesRead.value = 90
+
+        assertEquals(90, viewModel.pagesRead)
+    }
+
+    @Test
+    fun `logging pages sets the total pages read`() {
+        val sync = FakeReadingSync(pagesRead = 40)
+        val viewModel = BookDetailsViewModel(
+            bookId = sampleBookDetails.id,
+            session = FakeSession(),
+            sync = sync,
+            fetchDetails = { sampleBookDetails }
+        )
+
+        viewModel.logPages(65)
+
+        assertEquals(
+            listOf(Triple(sampleBookDetails.id, 65, sampleBookDetails.pageCount!!)),
+            sync.logged
+        )
+        assertEquals(65, viewModel.pagesRead)
+        assertFalse(viewModel.loggingPages)
+        assertFalse(viewModel.logPagesFailed)
+    }
+
+    @Test
+    fun `won't log more pages than the book has`() {
+        val sync = FakeReadingSync(pagesRead = 40)
+        val viewModel = BookDetailsViewModel(
+            bookId = sampleBookDetails.id,
+            session = FakeSession(),
+            sync = sync,
+            fetchDetails = { sampleBookDetails }
+        )
+
+        viewModel.logPages(sampleBookDetails.pageCount!! + 1)
+
+        assertTrue(sync.logged.isEmpty())
+        assertEquals(40, viewModel.pagesRead)
+    }
+
+    @Test
+    fun `a failed log keeps the pages read and reports the failure`() {
+        val viewModel = BookDetailsViewModel(
+            bookId = sampleBookDetails.id,
+            session = FakeSession(),
+            sync = FakeReadingSync(pagesRead = 40, failLog = true),
+            fetchDetails = { sampleBookDetails }
+        )
+
+        viewModel.logPages(25)
+
+        assertEquals(40, viewModel.pagesRead)
+        assertTrue(viewModel.logPagesFailed)
+        assertFalse(viewModel.loggingPages)
+    }
+
+    @Test
+    fun `can't log pages when logged out of sync`() {
+        val viewModel = BookDetailsViewModel(
+            bookId = sampleBookDetails.id,
+            session = FakeSession(),
+            sync = FakeReadingSync(loggedIn = false, pagesRead = 40),
+            fetchDetails = { sampleBookDetails }
+        )
+
+        assertFalse(viewModel.canLogPages)
+        assertNull(viewModel.pagesRead)
+    }
+
+    @Test
     fun `a failed move keeps the old shelves when they can't be read back`() {
         val viewModel = BookDetailsViewModel(
             bookId = sampleBookDetails.id,

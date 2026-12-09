@@ -32,12 +32,16 @@ android {
 
     defaultConfig {
         applicationId = "dev.alexjl.samazama"
-        minSdk = 24
+        minSdk = 26
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        }
 
         buildConfigField("String", "CONVEX_URL", "\"${convexEnv("CONVEX_URL")}\"")
         buildConfigField("String", "CONVEX_SITE_URL", "\"${convexEnv("CONVEX_SITE_URL")}\"")
@@ -47,6 +51,9 @@ android {
         release {
             optimization {
                 enable = true
+                keepRules {
+                    files.add(file("convex-rules.pro"))
+                }
             }
         }
     }
@@ -78,6 +85,11 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+    implementation(libs.convex.android) {
+        artifact { type = "aar" }
+        isTransitive = true
+    }
+    implementation(libs.kotlinx.serialization.json)
     implementation(libs.jsoup)
     implementation(libs.okhttp)
     coreLibraryDesugaring(libs.desugar.jdk.libs.nio)

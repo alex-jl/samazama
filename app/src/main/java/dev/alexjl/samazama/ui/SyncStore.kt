@@ -8,22 +8,53 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
+import dev.alexjl.samazama.BuildConfig
 import dev.alexjl.samazama.api.SignInRedirect
+import dev.alexjl.samazama.api.SyncAuthProvider
+import dev.alexjl.samazama.api.SyncTokens
 import dev.alexjl.samazama.api.completeGoogleSignIn
-import dev.alexjl.samazama.api.signOutOfSyncServer
+import dev.alexjl.samazama.api.savePagesRead
 import dev.alexjl.samazama.api.startGoogleSignIn
+import dev.alexjl.samazama.api.subscribeToBookProgress
 import dev.alexjl.samazama.data.loadPendingSignInState
 import dev.alexjl.samazama.data.loadSyncTokens
 import dev.alexjl.samazama.data.savePendingSignInState
 import dev.alexjl.samazama.data.saveSyncTokens
+import dev.convex.android.ConvexClient
+import dev.convex.android.ConvexClientWithAuth
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
-object SyncStore {
+interface ReadingSync {
+    val loggedIn: Boolean
+    fun pagesRead(bookId: Int): Flow<Int?>
+    suspend fun setPagesRead(bookId: Int, pagesRead: Int, totalPages: Int)
+}
+
+object SyncStore : ReadingSync {
     private const val TAG = "SyncStore"
     private val scope = MainScope()
 
-    var loggedIn by mutableStateOf(false)
+    @Volatile
+    private var tokens: SyncTokens? = null
+    private var persistTokens: (SyncTokens?) -> Unit = {}
+
+    // Auth calls go through their own client: the signed-in client asks for tokens while it
+    // reconnects, and must not wait on itself for them.
+    private val authClient by lazy { ConvexClient(BuildConfig.CONVEX_URL) }
+    private val client by lazy {
+        ConvexClientWithAuth(
+            BuildConfig.CONVEX_URL,
+            SyncAuthProvider(authClient, scope, loadTokens = { tokens }, saveTokens = ::setTokens)
+        )
+    }
+
+    override var loggedIn by mutableStateOf(false)
         private set
     var loggingIn by mutableStateOf(false)
         private set
@@ -31,8 +62,35 @@ object SyncStore {
         private set
 
     fun load(context: Context) {
-        loggedIn = loadSyncTokens(context) != null
+        if (tokens != null) return
+        val appContext = context.applicationContext
+        persistTokens = { saveSyncTokens(appContext, it) }
+        tokens = loadSyncTokens(appContext)
+        loggedIn = tokens != null
+        if (loggedIn) resumeSession()
     }
+
+    private fun setTokens(newTokens: SyncTokens?) {
+        tokens = newTokens
+        persistTokens(newTokens)
+        loggedIn = newTokens != null
+    }
+
+    private fun resumeSession() {
+        scope.launch {
+            client.loginFromCache().onFailure { Log.e(TAG, "Failed to resume the session: ${it.message}") }
+        }
+    }
+
+    override fun pagesRead(bookId: Int): Flow<Int?> =
+        client.subscribeToBookProgress(bookId)
+            .onEach { result -> result.onFailure { Log.e(TAG, "Failed to load pages read: ${it.message}") } }
+            .filter { it.isSuccess }
+            .map { it.getOrNull()?.pagesRead }
+            .catch { Log.e(TAG, "Pages read subscription failed: ${it.message}") }
+
+    override suspend fun setPagesRead(bookId: Int, pagesRead: Int, totalPages: Int) =
+        client.savePagesRead(bookId, pagesRead, totalPages)
 
     fun logIn(context: Context) {
         if (loggingIn) return
@@ -40,7 +98,7 @@ object SyncStore {
         loggingIn = true
         logInFailed = false
         scope.launch {
-            loadResult(TAG, "Failed to start sign-in") { startGoogleSignIn() }
+            loadResult(TAG, "Failed to start sign-in") { authClient.startGoogleSignIn() }
                 .onSuccess { signIn ->
                     savePendingSignInState(appContext, signIn.state)
                     try {
@@ -67,10 +125,10 @@ object SyncStore {
         loggingIn = true
         logInFailed = false
         scope.launch {
-            loadResult(TAG, "Failed to complete sign-in") { completeGoogleSignIn(redirect.code, state) }
-                .onSuccess { tokens ->
-                    saveSyncTokens(appContext, tokens)
-                    loggedIn = true
+            loadResult(TAG, "Failed to complete sign-in") { authClient.completeGoogleSignIn(redirect.code, state) }
+                .onSuccess {
+                    setTokens(it)
+                    resumeSession()
                 }
                 .onFailure { logInFailed = true }
             loggingIn = false
@@ -78,14 +136,10 @@ object SyncStore {
     }
 
     fun logOut(context: Context) {
-        val appContext = context.applicationContext
-        val tokens = loadSyncTokens(appContext)
-        saveSyncTokens(appContext, null)
-        loggedIn = false
         logInFailed = false
         if (tokens == null) return
-        scope.launch {
-            loadResult(TAG, "Failed to end the server session") { signOutOfSyncServer(tokens.refreshToken) }
-        }
+        val appContext = context.applicationContext
+        loggedIn = false
+        scope.launch { client.logout(appContext) }
     }
 }

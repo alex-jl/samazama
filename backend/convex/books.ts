@@ -111,6 +111,50 @@ export const updateProgress = mutation({
   },
 });
 
+export const setPagesRead = mutation({
+  args: {
+    bookmeterId: v.number(),
+    pagesRead: v.number(),
+    totalPages: v.number(),
+  },
+  handler: async (ctx, { bookmeterId, pagesRead, totalPages }) => {
+    const userId = await requireUserId(ctx);
+    requireCount("pagesRead", pagesRead);
+    requireCount("totalPages", totalPages);
+    if (pagesRead > totalPages) {
+      throw new ConvexError(`pagesRead is more than the book's ${totalPages} pages`);
+    }
+    let book = await findBook(ctx, userId, bookmeterId);
+    if (book === null) {
+      const bookId = await ctx.db.insert("books", {
+        userId,
+        bookmeterId,
+        totalPages,
+        totalCharacters: 0,
+        pagesRead: 0,
+        charactersRead: 0,
+      });
+      book = (await ctx.db.get(bookId))!;
+    } else if (book.totalPages !== totalPages) {
+      await ctx.db.patch(book._id, { totalPages });
+    }
+    const pagesDelta = pagesRead - book.pagesRead;
+    if (pagesDelta !== 0) {
+      await ctx.db.patch(book._id, { pagesRead });
+      await ctx.db.insert("readingUpdates", {
+        userId,
+        bookId: book._id,
+        bookmeterId,
+        pagesRead,
+        charactersRead: book.charactersRead,
+        pagesDelta,
+        charactersDelta: 0,
+      });
+    }
+    return pagesRead;
+  },
+});
+
 export const feed = query({
   args: { paginationOpts: paginationOptsValidator },
   handler: async (ctx, { paginationOpts }) => {
