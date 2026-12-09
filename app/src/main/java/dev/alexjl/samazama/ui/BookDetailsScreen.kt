@@ -99,6 +99,7 @@ fun BookDetailsScreen(
                         },
                         onLoadMoreReviews = viewModel.reviews::loadMore,
                         onMoveToShelf = viewModel::moveToShelf,
+                        onRemoveFromShelves = viewModel::removeFromShelves,
                         onLogPages = viewModel::logPages,
                         onEditionClick = onEditionClick,
                         onAuthorClick = onAuthorClick
@@ -138,6 +139,7 @@ private fun BookDetailsContent(
     pageLog: PageLogState?,
     onLoadMoreReviews: () -> Unit,
     onMoveToShelf: (BookShelf, LocalDate?) -> Unit,
+    onRemoveFromShelves: () -> Unit,
     onLogPages: (Int) -> Unit,
     onEditionClick: (Int) -> Unit,
     onAuthorClick: (String) -> Unit,
@@ -161,6 +163,7 @@ private fun BookDetailsContent(
                     shelfMoveFailed = shelfMoveFailed,
                     pageLog = pageLog,
                     onMoveToShelf = onMoveToShelf,
+                    onRemoveFromShelves = onRemoveFromShelves,
                     onLogPages = onLogPages
                 )
             }
@@ -215,6 +218,7 @@ private fun ReadingStatus(
     shelfMoveFailed: Boolean,
     pageLog: PageLogState?,
     onMoveToShelf: (BookShelf, LocalDate?) -> Unit,
+    onRemoveFromShelves: () -> Unit,
     onLogPages: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -223,7 +227,8 @@ private fun ReadingStatus(
             ShelfSelector(
                 shelves = details.shelves,
                 movingToShelf = movingToShelf,
-                onMoveToShelf = onMoveToShelf
+                onMoveToShelf = onMoveToShelf,
+                onRemoveFromShelves = onRemoveFromShelves
             )
             if (shelfMoveFailed) {
                 Text(
@@ -450,6 +455,7 @@ private fun BookDetailsContentPreview() {
             pageLog = PageLogState(ReadingProgress(120, 41_250, 132_800)),
             onLoadMoreReviews = {},
             onMoveToShelf = { _, _ -> },
+            onRemoveFromShelves = {},
             onLogPages = {},
             onEditionClick = {},
             onAuthorClick = {}

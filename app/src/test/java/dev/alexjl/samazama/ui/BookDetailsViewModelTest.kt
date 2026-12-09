@@ -152,6 +152,43 @@ class BookDetailsViewModelTest {
     }
 
     @Test
+    fun `removing the book clears its shelves and tells the session`() {
+        val session = FakeSession()
+        var removedBy: Int? = null
+        val viewModel = BookDetailsViewModel(
+            bookId = sampleBookDetails.id,
+            session = session,
+            fetchDetails = { sampleBookDetails },
+            removeBook = { userId, _ -> removedBy = userId }
+        )
+
+        viewModel.removeFromShelves()
+
+        assertEquals(sampleUserProfile.id, removedBy)
+        assertEquals(emptyList<BookShelf>(), viewModel.details.result?.getOrNull()?.shelves)
+        assertNull(viewModel.movingToShelf)
+        assertFalse(viewModel.shelfMoveFailed)
+        assertEquals(1, session.shelvesChangedCount)
+    }
+
+    @Test
+    fun `a failed removal shows the shelves the book is really on`() {
+        val viewModel = BookDetailsViewModel(
+            bookId = sampleBookDetails.id,
+            session = FakeSession(),
+            fetchDetails = { sampleBookDetails },
+            fetchShelves = { _, _ -> listOf(BookShelf.READ) },
+            removeBook = { _, _ -> throw IOException("offline") }
+        )
+
+        viewModel.removeFromShelves()
+
+        assertEquals(listOf(BookShelf.READ), viewModel.details.result?.getOrNull()?.shelves)
+        assertTrue(viewModel.shelfMoveFailed)
+        assertNull(viewModel.movingToShelf)
+    }
+
+    @Test
     fun `loads the pages read when logged in to sync`() {
         val viewModel = BookDetailsViewModel(
             bookId = sampleBookDetails.id,

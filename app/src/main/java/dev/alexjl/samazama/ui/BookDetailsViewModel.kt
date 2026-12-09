@@ -9,6 +9,7 @@ import dev.alexjl.samazama.api.fetchBookDetails
 import dev.alexjl.samazama.api.fetchBookReviews
 import dev.alexjl.samazama.api.fetchBookShelves
 import dev.alexjl.samazama.api.moveBookToShelf
+import dev.alexjl.samazama.api.removeBookFromShelves
 import dev.alexjl.samazama.data.BookDetails
 import dev.alexjl.samazama.data.BookReview
 import dev.alexjl.samazama.data.BookReviewPage
@@ -25,7 +26,8 @@ class BookDetailsViewModel(
     private val fetchShelves: suspend (userId: Int, bookId: Int) -> List<BookShelf> =
         ::fetchBookShelves,
     private val moveBook: suspend (userId: Int?, bookId: Int, BookShelf, LocalDate?) -> Unit =
-        ::moveBookToShelf
+        ::moveBookToShelf,
+    private val removeBook: suspend (userId: Int?, bookId: Int) -> Unit = ::removeBookFromShelves
 ) : ViewModel() {
     val reviews = MoreLoader<BookReview, BookReviewPage>(
         viewModelScope,
@@ -95,6 +97,23 @@ class BookDetailsViewModel(
             if (shelves != null) details.update { it.copy(shelves = shelves) }
             movingToShelf = null
             shelfMoveFailed = moved.isFailure
+            session.onShelvesChanged()
+        }
+    }
+
+    fun removeFromShelves() {
+        val shelves = details.result?.getOrNull()?.shelves
+        if (movingToShelf != null || shelves.isNullOrEmpty()) return
+        movingToShelf = shelves.first()
+        shelfMoveFailed = false
+        viewModelScope.launch {
+            val removed = loadResult(TAG, "Failed to remove book from its shelves") {
+                removeBook(session.profile?.id, bookId)
+            }
+            val newShelves = if (removed.isSuccess) emptyList() else fetchCurrentShelves()
+            if (newShelves != null) details.update { it.copy(shelves = newShelves) }
+            movingToShelf = null
+            shelfMoveFailed = removed.isFailure
             session.onShelvesChanged()
         }
     }

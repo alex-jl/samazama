@@ -94,6 +94,23 @@ suspend fun moveBookToShelf(userId: Int?, bookId: Int, shelf: BookShelf, readOn:
     }
 }
 
+suspend fun removeBookFromShelves(userId: Int?, bookId: Int) {
+    val user = userId ?: fetchCurrentUserId()
+    withCsrfToken { token ->
+        fetchShelfRecords(user, bookId).forEach { (shelf, recordIds) ->
+            recordIds.forEach { recordId ->
+                postBookmeterForm(
+                    url = shelfRecordUrl(shelf, recordId),
+                    fields = listOf("_method" to "delete"),
+                    csrfToken = token,
+                    referer = bookUrl(bookId),
+                    ajax = true
+                )
+            }
+        }
+    }
+}
+
 private suspend fun fetchCurrentUserId(): Int {
     val home = fetchBookmeterPage(BOOKMETER_HOME_URL, requiresLogin = true)
     rememberCsrfToken(home)

@@ -66,10 +66,14 @@
     <string name="loading_author">Loading author...</string>
     <string name="failed_to_load_author">Unable to load the author.</string>
     <string name="view_author">View author</string>
-    <string name="failed_to_move_book">Unable to move the book. Try again.</string>
+    <string name="failed_to_move_book">Unable to update your shelves. Try again.</string>
     <string name="move_completed_book_title">Move to %1$s?</string>
     <string name="move_completed_book_message">This removes the book from %1$s, and deletes any reviews and dates you may have set.</string>
     <string name="move">Move</string>
+    <string name="remove_from_shelf_title">Remove from %1$s?</string>
+    <string name="remove_from_shelf_message">The book will no longer be on any of your shelves.</string>
+    <string name="remove_completed_book_message">The book will no longer be on any of your shelves, and any reviews and dates you may have set will be deleted.</string>
+    <string name="remove">Remove</string>
     <string name="cancel">Cancel</string>
     <string name="log_pages">Log pages</string>
     <string name="pages_read_label">Pages read</string>

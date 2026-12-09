@@ -59,10 +59,12 @@ internal fun ShelfSelector(
     shelves: List<BookShelf>,
     movingToShelf: BookShelf?,
     onMoveToShelf: (BookShelf, LocalDate?) -> Unit,
+    onRemoveFromShelves: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var confirmingShelf by rememberSaveable { mutableStateOf<BookShelf?>(null) }
     var pickingReadDate by rememberSaveable { mutableStateOf(false) }
+    var removingShelf by rememberSaveable { mutableStateOf<BookShelf?>(null) }
 
     Row(modifier = modifier.selectableGroup()) {
         SelectorOrder.forEach { shelf ->
@@ -77,7 +79,7 @@ internal fun ShelfSelector(
                         role = Role.RadioButton,
                         onClick = {
                             when {
-                                shelves == listOf(shelf) -> Unit
+                                shelves == listOf(shelf) -> removingShelf = shelf
                                 BookShelf.READ in shelves && shelf != BookShelf.READ ->
                                     confirmingShelf = shelf
                                 shelf == BookShelf.READ && BookShelf.READ !in shelves ->
@@ -152,6 +154,40 @@ internal fun ShelfSelector(
             },
             dismissButton = {
                 TextButton(onClick = { confirmingShelf = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+    removingShelf?.let { shelf ->
+        AlertDialog(
+            onDismissRequest = { removingShelf = null },
+            title = {
+                Text(stringResource(R.string.remove_from_shelf_title, stringResource(shelf.labelRes)))
+            },
+            text = {
+                Text(
+                    stringResource(
+                        if (shelf == BookShelf.READ) {
+                            R.string.remove_completed_book_message
+                        } else {
+                            R.string.remove_from_shelf_message
+                        }
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        removingShelf = null
+                        onRemoveFromShelves()
+                    }
+                ) {
+                    Text(stringResource(R.string.remove))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { removingShelf = null }) {
                     Text(stringResource(R.string.cancel))
                 }
             }
