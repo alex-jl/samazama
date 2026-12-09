@@ -3,15 +3,16 @@ package dev.alexjl.samazama.ui
 import android.content.Intent
 import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -43,7 +44,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -205,44 +205,49 @@ private fun BookActions(details: BookDetails, modifier: Modifier = Modifier) {
         storeAction(stringResource(R.string.bookwalker), newsstand, "bookwalker.jp"),
         storeAction(stringResource(R.string.amazon), shopping_cart, "amazon.co.jp")
     )
-    Row(modifier = modifier.padding(horizontal = EdgePadding, vertical = 8.dp)) {
-        actions.forEach { action ->
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .alpha(if (action.onClick != null) 1f else DisabledAlpha)
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(
-                        enabled = action.onClick != null,
-                        role = Role.Button,
-                        onClick = { action.onClick?.invoke() }
-                    )
-                    .padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(width = 56.dp, height = 32.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = action.icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+    Column(
+        modifier = modifier.padding(horizontal = EdgePadding, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        actions.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { action ->
+                    BookActionButton(action, Modifier.weight(1f))
                 }
-                Text(
-                    text = action.label,
-                    modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelMedium,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1
-                )
             }
         }
+    }
+}
+
+@Composable
+private fun BookActionButton(action: BookAction, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .alpha(if (action.onClick != null) 1f else DisabledAlpha)
+            .clip(RoundedCornerShape(12.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+            .clickable(
+                enabled = action.onClick != null,
+                role = Role.Button,
+                onClick = { action.onClick?.invoke() }
+            )
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = action.icon,
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = action.label,
+            modifier = Modifier.padding(start = 12.dp),
+            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1
+        )
     }
 }
 
@@ -270,16 +275,27 @@ private fun BookDetailsContent(
                 onAuthorClick = onAuthorClick
             )
         }
-        if (details.shelves != null || pageLog != null) {
+        if (details.shelves != null) {
             item {
-                ReadingStatus(
-                    details = details,
+                ShelfStatus(
+                    shelves = details.shelves,
                     movingToShelf = movingToShelf,
                     shelfMoveFailed = shelfMoveFailed,
-                    pageLog = pageLog,
                     onMoveToShelf = onMoveToShelf,
-                    onRemoveFromShelves = onRemoveFromShelves,
-                    onLogPages = onLogPages
+                    onRemoveFromShelves = onRemoveFromShelves
+                )
+            }
+        }
+        if (pageLog != null) {
+            item {
+                ReadingProgressPanel(
+                    state = pageLog,
+                    totalPages = details.pageCount,
+                    onLogPages = onLogPages,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = EdgePadding)
+                        .padding(top = 8.dp)
                 )
             }
         }
@@ -315,40 +331,26 @@ private fun BookDetailsContent(
 }
 
 @Composable
-private fun ReadingStatus(
-    details: BookDetails,
+private fun ShelfStatus(
+    shelves: List<BookShelf>,
     movingToShelf: BookShelf?,
     shelfMoveFailed: Boolean,
-    pageLog: PageLogState?,
     onMoveToShelf: (BookShelf, LocalDate?) -> Unit,
     onRemoveFromShelves: () -> Unit,
-    onLogPages: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.padding(horizontal = EdgePadding)) {
-        if (details.shelves != null) {
-            ShelfSelector(
-                shelves = details.shelves,
-                movingToShelf = movingToShelf,
-                onMoveToShelf = onMoveToShelf,
-                onRemoveFromShelves = onRemoveFromShelves
-            )
-            if (shelfMoveFailed) {
-                Text(
-                    text = stringResource(R.string.failed_to_move_book),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-        }
-        if (pageLog != null) {
-            ReadingProgressPanel(
-                state = pageLog,
-                totalPages = details.pageCount,
-                onLogPages = onLogPages,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp)
+        ShelfSelector(
+            shelves = shelves,
+            movingToShelf = movingToShelf,
+            onMoveToShelf = onMoveToShelf,
+            onRemoveFromShelves = onRemoveFromShelves
+        )
+        if (shelfMoveFailed) {
+            Text(
+                text = stringResource(R.string.failed_to_move_book),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall
             )
         }
     }
