@@ -30,9 +30,15 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
+data class ReadingProgress(
+    val pagesRead: Int,
+    val charactersRead: Int = 0,
+    val totalCharacters: Int = 0
+)
+
 interface ReadingSync {
     val loggedIn: Boolean
-    fun pagesRead(bookId: Int): Flow<Int?>
+    fun progress(bookId: Int): Flow<ReadingProgress?>
     suspend fun setPagesRead(bookId: Int, pagesRead: Int, totalPages: Int)
 }
 
@@ -82,12 +88,16 @@ object SyncStore : ReadingSync {
         }
     }
 
-    override fun pagesRead(bookId: Int): Flow<Int?> =
+    override fun progress(bookId: Int): Flow<ReadingProgress?> =
         client.subscribeToBookProgress(bookId)
-            .onEach { result -> result.onFailure { Log.e(TAG, "Failed to load pages read: ${it.message}") } }
+            .onEach { result -> result.onFailure { Log.e(TAG, "Failed to load reading progress: ${it.message}") } }
             .filter { it.isSuccess }
-            .map { it.getOrNull()?.pagesRead }
-            .catch { Log.e(TAG, "Pages read subscription failed: ${it.message}") }
+            .map { result ->
+                result.getOrNull()?.let {
+                    ReadingProgress(it.pagesRead, it.charactersRead, it.totalCharacters)
+                }
+            }
+            .catch { Log.e(TAG, "Reading progress subscription failed: ${it.message}") }
 
     override suspend fun setPagesRead(bookId: Int, pagesRead: Int, totalPages: Int) =
         client.savePagesRead(bookId, pagesRead, totalPages)

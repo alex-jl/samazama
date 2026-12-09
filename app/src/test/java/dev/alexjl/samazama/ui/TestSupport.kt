@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -34,7 +35,8 @@ class FakeReadingSync(
     val serverPagesRead = MutableStateFlow(pagesRead)
     val logged = mutableListOf<Triple<Int, Int, Int>>()
 
-    override fun pagesRead(bookId: Int): Flow<Int?> = serverPagesRead
+    override fun progress(bookId: Int): Flow<ReadingProgress?> =
+        serverPagesRead.map { pages -> pages?.let { ReadingProgress(it) } }
 
     override suspend fun setPagesRead(bookId: Int, pagesRead: Int, totalPages: Int) {
         if (failLog) throw java.io.IOException("offline")

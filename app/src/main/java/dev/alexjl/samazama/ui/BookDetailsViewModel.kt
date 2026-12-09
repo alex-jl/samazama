@@ -48,8 +48,9 @@ class BookDetailsViewModel(
     var shelfMoveFailed by mutableStateOf(false)
         private set
     val canLogPages: Boolean get() = sync.loggedIn
-    var pagesRead by mutableStateOf<Int?>(null)
+    var progress by mutableStateOf<ReadingProgress?>(null)
         private set
+    val pagesRead: Int? get() = progress?.pagesRead
     var loggingPages by mutableStateOf(false)
         private set
     var logPagesFailed by mutableStateOf(false)
@@ -59,7 +60,7 @@ class BookDetailsViewModel(
         details.load()
         if (sync.loggedIn) {
             viewModelScope.launch {
-                sync.pagesRead(bookId).collect { pagesRead = it }
+                sync.progress(bookId).collect { progress = it }
             }
         }
     }
@@ -73,7 +74,9 @@ class BookDetailsViewModel(
             loadResult(TAG, "Failed to log $newPagesRead pages read") {
                 sync.setPagesRead(bookId, newPagesRead, totalPages)
             }
-                .onSuccess { pagesRead = newPagesRead }
+                .onSuccess {
+                    progress = progress?.copy(pagesRead = newPagesRead) ?: ReadingProgress(newPagesRead)
+                }
                 .onFailure { logPagesFailed = true }
             loggingPages = false
         }

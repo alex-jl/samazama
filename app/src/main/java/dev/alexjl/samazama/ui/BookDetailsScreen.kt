@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -89,7 +90,7 @@ fun BookDetailsScreen(
                         shelfMoveFailed = viewModel.shelfMoveFailed,
                         pageLog = if (viewModel.canLogPages) {
                             PageLogState(
-                                pagesRead = viewModel.pagesRead,
+                                progress = viewModel.progress,
                                 logging = viewModel.loggingPages,
                                 failed = viewModel.logPagesFailed
                             )
@@ -148,13 +149,21 @@ private fun BookDetailsContent(
         item {
             BookHeader(
                 details = details,
-                movingToShelf = movingToShelf,
-                shelfMoveFailed = shelfMoveFailed,
-                pageLog = pageLog,
-                onMoveToShelf = onMoveToShelf,
-                onLogPages = onLogPages,
+                showPageCount = pageLog == null,
                 onAuthorClick = onAuthorClick
             )
+        }
+        if (details.shelves != null || pageLog != null) {
+            item {
+                ReadingStatus(
+                    details = details,
+                    movingToShelf = movingToShelf,
+                    shelfMoveFailed = shelfMoveFailed,
+                    pageLog = pageLog,
+                    onMoveToShelf = onMoveToShelf,
+                    onLogPages = onLogPages
+                )
+            }
         }
         if (details.editions.isNotEmpty()) {
             item { SectionHeader(stringResource(R.string.other_editions)) }
@@ -200,13 +209,47 @@ private fun BookDetailsContent(
 }
 
 @Composable
-private fun BookHeader(
+private fun ReadingStatus(
     details: BookDetails,
     movingToShelf: BookShelf?,
     shelfMoveFailed: Boolean,
     pageLog: PageLogState?,
     onMoveToShelf: (BookShelf, LocalDate?) -> Unit,
     onLogPages: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier.padding(horizontal = EdgePadding)) {
+        if (details.shelves != null) {
+            ShelfSelector(
+                shelves = details.shelves,
+                movingToShelf = movingToShelf,
+                onMoveToShelf = onMoveToShelf
+            )
+            if (shelfMoveFailed) {
+                Text(
+                    text = stringResource(R.string.failed_to_move_book),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+        if (pageLog != null) {
+            ReadingProgressPanel(
+                state = pageLog,
+                totalPages = details.pageCount,
+                onLogPages = onLogPages,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun BookHeader(
+    details: BookDetails,
+    showPageCount: Boolean,
     onAuthorClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -253,22 +296,6 @@ private fun BookHeader(
                         }
                     }
                 }
-                if (details.shelves != null) {
-                    ShelfButton(
-                        shelves = details.shelves,
-                        movingToShelf = movingToShelf,
-                        moveFailed = shelfMoveFailed,
-                        onMoveToShelf = onMoveToShelf,
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
-                }
-                if (pageLog != null && details.pageCount != null && details.pageCount > 0) {
-                    LogPagesButton(
-                        state = pageLog,
-                        totalPages = details.pageCount,
-                        onLogPages = onLogPages
-                    )
-                }
             }
         }
         FlowRow(
@@ -282,7 +309,7 @@ private fun BookHeader(
             if (details.publisher != null) {
                 InfoChip(details.publisher, icon = enterprise)
             }
-            if (details.pageCount != null && details.pageCount > 0) {
+            if (showPageCount && details.pageCount != null && details.pageCount > 0) {
                 InfoChip(
                     text = pluralStringResource(
                         R.plurals.page_count,
@@ -420,7 +447,7 @@ private fun BookDetailsContentPreview() {
             reviews = MoreItems(sampleBookDetails.reviews.reviews, hasMore = true),
             movingToShelf = null,
             shelfMoveFailed = false,
-            pageLog = PageLogState(pagesRead = 120),
+            pageLog = PageLogState(ReadingProgress(120, 41_250, 132_800)),
             onLoadMoreReviews = {},
             onMoveToShelf = { _, _ -> },
             onLogPages = {},

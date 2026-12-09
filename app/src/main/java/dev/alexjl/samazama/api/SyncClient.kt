@@ -66,8 +66,14 @@ internal data class RefreshResult(val kind: String, val tokens: TokenBundle? = n
 }
 
 @Serializable
-data class BookProgress(@SerialName("pagesRead") private val pagesReadValue: Double) {
+data class BookProgress(
+    @SerialName("pagesRead") private val pagesReadValue: Double,
+    @SerialName("charactersRead") private val charactersReadValue: Double = 0.0,
+    @SerialName("totalCharacters") private val totalCharactersValue: Double = 0.0
+) {
     val pagesRead: Int get() = pagesReadValue.toInt()
+    val charactersRead: Int get() = charactersReadValue.toInt()
+    val totalCharacters: Int get() = totalCharactersValue.toInt()
 }
 
 suspend fun ConvexClient.startGoogleSignIn(): GoogleSignIn =

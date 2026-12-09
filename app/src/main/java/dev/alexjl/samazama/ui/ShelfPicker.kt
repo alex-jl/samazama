@@ -1,5 +1,6 @@
 package dev.alexjl.samazama.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,9 +11,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -20,14 +18,8 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,76 +35,43 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.alexjl.samazama.R
 import dev.alexjl.samazama.data.BookShelf
-import dev.alexjl.samazama.ui.icons.bookmarks
+import dev.alexjl.samazama.ui.icons.auto_stories
+import dev.alexjl.samazama.ui.icons.auto_stories_filled
+import dev.alexjl.samazama.ui.icons.bookmark
+import dev.alexjl.samazama.ui.icons.bookmark_filled
+import dev.alexjl.samazama.ui.icons.check_circle
+import dev.alexjl.samazama.ui.icons.check_circle_filled
+import dev.alexjl.samazama.ui.icons.home_storage
+import dev.alexjl.samazama.ui.icons.home_storage_filled
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 
-private val EdgePadding = 16.dp
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ShelfButton(
+internal fun ShelfSelector(
     shelves: List<BookShelf>,
     movingToShelf: BookShelf?,
-    moveFailed: Boolean,
     onMoveToShelf: (BookShelf, LocalDate?) -> Unit,
     modifier: Modifier = Modifier
-) {
-    var showSheet by rememberSaveable { mutableStateOf(false) }
-
-    FilterChip(
-        selected = shelves.isNotEmpty(),
-        onClick = { showSheet = true },
-        label = {
-            Text(
-                if (shelves.isEmpty()) {
-                    stringResource(R.string.add_to_shelf)
-                } else {
-                    shelves.map { stringResource(it.labelRes) }.joinToString(" · ")
-                }
-            )
-        },
-        modifier = modifier,
-        leadingIcon = {
-            Icon(
-                imageVector = if (shelves.isEmpty()) bookmarks else Icons.Filled.Check,
-                contentDescription = null,
-                modifier = Modifier.size(FilterChipDefaults.IconSize)
-            )
-        },
-        trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) }
-    )
-    if (showSheet) {
-        ModalBottomSheet(onDismissRequest = { showSheet = false }) {
-            ShelfSheetContent(shelves, movingToShelf, moveFailed, onMoveToShelf)
-        }
-    }
-}
-
-@Composable
-private fun ShelfSheetContent(
-    shelves: List<BookShelf>,
-    movingToShelf: BookShelf?,
-    moveFailed: Boolean,
-    onMoveToShelf: (BookShelf, LocalDate?) -> Unit
 ) {
     var confirmingShelf by rememberSaveable { mutableStateOf<BookShelf?>(null) }
     var pickingReadDate by rememberSaveable { mutableStateOf(false) }
 
-    Column(modifier = Modifier.padding(bottom = 16.dp)) {
-        SectionHeader(stringResource(R.string.your_shelves))
-        Column(modifier = Modifier.selectableGroup()) {
-            BookShelf.entries.forEach { shelf ->
-                val selected = shelf in shelves
-                ListItem(
-                    headlineContent = { Text(stringResource(shelf.labelRes)) },
-                    modifier = Modifier.selectable(
+    Row(modifier = modifier.selectableGroup()) {
+        SelectorOrder.forEach { shelf ->
+            val selected = shelf in shelves
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .selectable(
                         selected = selected,
                         enabled = movingToShelf == null,
                         role = Role.RadioButton,
@@ -126,27 +85,45 @@ private fun ShelfSheetContent(
                                 else -> onMoveToShelf(shelf, null)
                             }
                         }
-                    ),
-                    leadingContent = {
-                        if (shelf == movingToShelf) {
-                            Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    )
+                    .padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 56.dp, height = 32.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(
+                            if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (shelf == movingToShelf) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(
+                            imageVector = shelf.icon(selected),
+                            contentDescription = null,
+                            tint = if (selected) {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
                             }
-                        } else {
-                            RadioButton(selected = selected, onClick = null)
-                        }
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(shelf.labelRes),
+                    modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp),
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
                     },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                    style = MaterialTheme.typography.labelMedium,
+                    textAlign = TextAlign.Center
                 )
             }
-        }
-        if (moveFailed) {
-            Text(
-                text = stringResource(R.string.failed_to_move_book),
-                modifier = Modifier.padding(horizontal = EdgePadding, vertical = 8.dp),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall
-            )
         }
     }
     confirmingShelf?.let { shelf ->
@@ -283,6 +260,15 @@ private fun ReadDatePickerDialog(onDismiss: () -> Unit, onConfirm: (LocalDate?) 
             }
         )
     }
+}
+
+private val SelectorOrder = listOf(BookShelf.WISH, BookShelf.STACKED, BookShelf.READING, BookShelf.READ)
+
+private fun BookShelf.icon(selected: Boolean): ImageVector = when (this) {
+    BookShelf.READ -> if (selected) check_circle_filled else check_circle
+    BookShelf.READING -> if (selected) auto_stories_filled else auto_stories
+    BookShelf.STACKED -> if (selected) home_storage_filled else home_storage
+    BookShelf.WISH -> if (selected) bookmark_filled else bookmark
 }
 
 private val EARLIEST_READ_DATE = LocalDate.of(1970, 1, 1)

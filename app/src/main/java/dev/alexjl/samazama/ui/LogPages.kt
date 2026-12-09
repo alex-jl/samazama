@@ -1,15 +1,22 @@
 package dev.alexjl.samazama.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -20,54 +27,90 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.alexjl.samazama.R
-import dev.alexjl.samazama.ui.icons.two_pager
+import java.text.NumberFormat
 
 data class PageLogState(
-    val pagesRead: Int? = null,
+    val progress: ReadingProgress? = null,
     val logging: Boolean = false,
     val failed: Boolean = false
 )
 
 @Composable
-internal fun LogPagesButton(
+internal fun ReadingProgressPanel(
     state: PageLogState,
-    totalPages: Int,
+    totalPages: Int?,
     onLogPages: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val pagesRead = state.pagesRead
+    val progress = state.progress
     var showDialog by rememberSaveable { mutableStateOf(false) }
 
-    AssistChip(
-        onClick = { showDialog = true },
-        label = {
-            Text(
-                if (pagesRead == null) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+    ) {
+        val totalCharacters = progress?.totalCharacters ?: 0
+        val gaugeModifier = if (totalCharacters > 0) Modifier.weight(1f) else Modifier.fillMaxWidth(0.5f)
+        if (totalPages != null && totalPages > 0) {
+            val pagesRead = progress?.pagesRead
+            ProgressGauge(
+                value = pagesRead,
+                total = totalPages,
+                totalText = pluralStringResource(R.plurals.of_total_pages, totalPages, totalPages),
+                emptyText = stringResource(R.string.log_pages),
+                description = if (pagesRead == null) {
                     stringResource(R.string.log_pages)
                 } else {
                     pluralStringResource(R.plurals.pages_read_of_total, totalPages, pagesRead, totalPages)
-                }
+                },
+                modifier = gaugeModifier,
+                onClickLabel = stringResource(R.string.log_pages),
+                onClick = { showDialog = true }
             )
-        },
-        modifier = modifier,
-        leadingIcon = {
-            Icon(
-                imageVector = two_pager,
-                contentDescription = null,
-                modifier = Modifier.size(AssistChipDefaults.IconSize)
+        } else {
+            ProgressGauge(
+                value = null,
+                total = 0,
+                totalText = "",
+                emptyText = stringResource(R.string.no_page_count),
+                description = stringResource(R.string.no_page_count),
+                modifier = gaugeModifier
             )
         }
-    )
-    if (showDialog) {
+        if (totalCharacters > 0) {
+            ProgressGauge(
+                value = progress?.charactersRead,
+                total = totalCharacters,
+                totalText = pluralStringResource(R.plurals.of_total_characters, totalCharacters, totalCharacters),
+                emptyText = "",
+                description = pluralStringResource(
+                    R.plurals.characters_read_of_total,
+                    totalCharacters,
+                    progress?.charactersRead ?: 0,
+                    totalCharacters
+                ),
+                modifier = gaugeModifier
+            )
+        }
+    }
+    if (showDialog && totalPages != null) {
         LogPagesDialog(
-            pagesRead = pagesRead,
+            pagesRead = progress?.pagesRead,
             totalPages = totalPages,
             logging = state.logging,
             failed = state.failed,
@@ -76,6 +119,81 @@ internal fun LogPagesButton(
         )
     }
 }
+
+@Composable
+private fun ProgressGauge(
+    value: Int?,
+    total: Int,
+    totalText: String,
+    emptyText: String,
+    description: String,
+    modifier: Modifier = Modifier,
+    onClickLabel: String? = null,
+    onClick: (() -> Unit)? = null
+) {
+    val fraction by animateFloatAsState(
+        targetValue = if (value == null || total <= 0) 0f else (value.toFloat() / total).coerceIn(0f, 1f),
+        label = "gaugeProgress"
+    )
+    val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    val progressColor = MaterialTheme.colorScheme.primary
+
+    Box(
+        modifier = modifier
+            .widthIn(max = GaugeMaxWidth)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(onClickLabel = onClickLabel, onClick = onClick)
+                } else {
+                    Modifier
+                }
+            )
+            .clearAndSetSemantics { contentDescription = description }
+            .padding(8.dp)
+            .aspectRatio(1.8f),
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val stroke = GaugeStroke.toPx()
+            val diameter = minOf(size.width, size.height * 2 - stroke) - stroke
+            val topLeft = Offset((size.width - diameter) / 2, stroke / 2)
+            val arcSize = Size(diameter, diameter)
+            val style = Stroke(width = stroke, cap = StrokeCap.Round)
+            drawArc(trackColor, 180f, 180f, useCenter = false, topLeft = topLeft, size = arcSize, style = style)
+            if (fraction > 0f) {
+                drawArc(progressColor, 180f, 180f * fraction, useCenter = false, topLeft = topLeft, size = arcSize, style = style)
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (value == null) {
+                Text(
+                    text = emptyText,
+                    color = if (onClick != null) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    style = MaterialTheme.typography.labelLarge
+                )
+            } else {
+                Text(
+                    text = NumberFormat.getIntegerInstance().format(value),
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Text(
+                    text = totalText,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+        }
+    }
+}
+
+private val GaugeMaxWidth = 168.dp
+private val GaugeStroke = 8.dp
 
 @Composable
 private fun LogPagesDialog(

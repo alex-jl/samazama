@@ -46,4 +46,14 @@ class SyncClientTest {
 
         assertEquals(120, progress.pagesRead)
     }
+
+    @Test
+    fun `reads the characters read from a tracked book`() {
+        val progress = json.decodeFromString<BookProgress>(
+            """{"_id":"k1","_creationTime":1.7e12,"bookmeterId":4965689,"pagesRead":120,"totalPages":372,"charactersRead":5000,"totalCharacters":180000}"""
+        )
+
+        assertEquals(5000, progress.charactersRead)
+        assertEquals(180000, progress.totalCharacters)
+    }
 }
