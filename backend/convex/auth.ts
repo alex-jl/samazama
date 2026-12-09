@@ -4,6 +4,7 @@ import { components, internal } from "./_generated/api";
 import { env } from "./_generated/server";
 
 export const APP_RETURN_PATH = "/oauth/app-return";
+export const HOSHI_RETURN_PATH = "/oauth/hoshi-return";
 
 const auth = setupConvexAuth({ component: components.auth });
 export const { signOut, refreshSession, isAuthenticated } = auth;
