@@ -64,6 +64,8 @@ import java.time.LocalDate
 
 private val EdgePadding = 16.dp
 
+private val PlaceholderEdition = BookEdition(id = -1, registrationCount = 0)
+
 private val BookDetails.currentEdition: BookEdition
     get() = BookEdition(id, format, publisher, registrationCount)
 
@@ -121,11 +123,20 @@ fun BookDetailsScreen(
     }
     val shown = loaded ?: lastLoaded
     AppScreen(
-        title = shown?.let { mainTitle(it.title) } ?: stringResource(R.string.book_details),
+        title = shown?.let { mainTitle(it.title) }.orEmpty(),
         onBackClick = onBackClick,
         modifier = modifier,
         topBarSections = {
-            if (shown != null && (shown.editions.isNotEmpty() || shown.format != null)) {
+            if (shown == null) {
+                EditionTabs(
+                    editions = listOf(PlaceholderEdition),
+                    selectedId = PlaceholderEdition.id,
+                    onEditionClick = {},
+                    modifier = Modifier
+                        .alpha(0f)
+                        .clearAndSetSemantics {}
+                )
+            } else if (shown.editions.isNotEmpty() || shown.format != null) {
                 EditionTabs(
                     editions = (listOf(shown.currentEdition) + shown.editions)
                         .sortedByDescending { it.registrationCount ?: -1 },
