@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -21,12 +22,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.alexjl.samazama.R
+import dev.alexjl.samazama.api.BOOKMETER_BASE_URL
 import dev.alexjl.samazama.data.ThemeMode
+import dev.alexjl.samazama.ui.icons.open_in_new
 import dev.alexjl.samazama.ui.theme.SamazamaTheme
 
 @Composable
@@ -47,6 +51,8 @@ fun SettingsScreen(
     title = stringResource(R.string.settings),
     modifier = modifier
 ) {
+    val uriHandler = LocalUriHandler.current
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -128,6 +134,19 @@ fun SettingsScreen(
             },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent)
         )
+        SectionHeader(stringResource(R.string.other))
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.visit_bookmeter)) },
+            modifier = Modifier.clickable { uriHandler.openUri(BOOKMETER_BASE_URL) },
+            trailingContent = { Icon(open_in_new, contentDescription = null) },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+        )
+        Text(
+            text = stringResource(R.string.about_unofficial, stringResource(R.string.app_name)),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            color = MaterialTheme.colorScheme.outline,
+            style = MaterialTheme.typography.bodySmall
+        )
     }
 }
 
@@ -138,7 +157,7 @@ private val ThemeMode.labelRes: Int
         ThemeMode.DARK -> R.string.dark_mode_on
     }
 
-@Preview(showBackground = true, widthDp = 320, heightDp = 320)
+@Preview(showBackground = true, widthDp = 320, heightDp = 640)
 @Composable
 private fun SettingsScreenPreview() {
     SamazamaTheme {

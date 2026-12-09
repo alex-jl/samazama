@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
+import dev.alexjl.samazama.ui.theme.SerifFontFamily
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,7 +48,12 @@ fun AppTopBar(
         } else {
             CenterAlignedTopAppBar(
                 title = centerTitle ?: {
-                    Text(text = title, overflow = TextOverflow.Ellipsis, maxLines = 1)
+                    Text(
+                        text = title,
+                        fontFamily = SerifFontFamily,
+                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 1
+                    )
                 },
                 actions = actions,
                 colors = TopAppBarDefaults.topAppBarColors(

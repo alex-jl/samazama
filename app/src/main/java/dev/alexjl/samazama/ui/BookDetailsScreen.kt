@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import coil3.compose.AsyncImage
 import dev.alexjl.samazama.R
+import dev.alexjl.samazama.ui.theme.SerifFontFamily
 import dev.alexjl.samazama.data.BookDetails
 import dev.alexjl.samazama.data.BookEdition
 import dev.alexjl.samazama.data.BookReview
@@ -386,6 +387,7 @@ private fun BookHeader(
                 val suffixStart = IMPRINT_SUFFIX.find(details.title)?.range?.first
                 Text(
                     text = if (suffixStart != null) details.title.substring(0, suffixStart) else details.title,
+                    fontFamily = SerifFontFamily,
                     style = MaterialTheme.typography.titleLarge
                 )
                 if (suffixStart != null) {

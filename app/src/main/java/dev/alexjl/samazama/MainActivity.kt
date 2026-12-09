@@ -33,6 +33,7 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -282,7 +283,8 @@ private fun NavController.selectedTab(): NavTab? = when {
     isOnBackStack<RankingsRoute>() -> NavTab.DISCOVER
     isOnBackStack<SearchRoute>() -> NavTab.SEARCH
     isOnBackStack<SettingsRoute>() -> NavTab.SETTINGS
-    else -> NavTab.HOME
+    currentDestination?.hasRoute<HomeRoute>() == true -> NavTab.HOME
+    else -> null
 }
 
 private inline fun <reified T : Any> NavController.isOnBackStack(): Boolean =

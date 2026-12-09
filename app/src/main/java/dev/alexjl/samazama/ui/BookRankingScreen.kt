@@ -17,12 +17,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -45,12 +44,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.alexjl.samazama.R
+import dev.alexjl.samazama.ui.theme.SerifFontFamily
 import dev.alexjl.samazama.data.Book
 import dev.alexjl.samazama.data.BookFormat
 import dev.alexjl.samazama.data.RankingPeriod
 import dev.alexjl.samazama.data.sampleBooks
 import dev.alexjl.samazama.ui.icons.category
 import dev.alexjl.samazama.ui.icons.collections_bookmark
+import dev.alexjl.samazama.ui.icons.expand_more
 import dev.alexjl.samazama.ui.icons.history_edu
 import dev.alexjl.samazama.ui.icons.import_contacts
 import dev.alexjl.samazama.ui.icons.manga
@@ -209,10 +210,17 @@ private fun PeriodTitle(
         ) {
             Text(
                 text = stringResource(selected.titleRes),
+                fontFamily = SerifFontFamily,
                 overflow = TextOverflow.Ellipsis,
                 maxLines = 1
             )
-            Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+            Icon(
+                expand_more,
+                contentDescription = null,
+                modifier = Modifier
+                    .padding(start = 4.dp)
+                    .size(20.dp)
+            )
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             RankingPeriod.entries.forEach { option ->

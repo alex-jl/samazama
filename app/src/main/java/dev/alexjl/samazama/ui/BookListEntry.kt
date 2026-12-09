@@ -36,6 +36,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.alexjl.samazama.R
+import dev.alexjl.samazama.ui.theme.SerifFontFamily
 import dev.alexjl.samazama.data.Book
 import dev.alexjl.samazama.data.sampleBooks
 import dev.alexjl.samazama.ui.icons.bookmarks
@@ -101,6 +102,7 @@ fun BookListEntry(
                 val suffixStart = IMPRINT_SUFFIX.find(book.title)?.range?.first
                 Text(
                     text = if (suffixStart != null) book.title.substring(0, suffixStart) else book.title,
+                    fontFamily = SerifFontFamily,
                     style = MaterialTheme.typography.titleMedium,
                     overflow = TextOverflow.Ellipsis,
                     maxLines = 2

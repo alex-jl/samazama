@@ -22,8 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,11 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -48,13 +43,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.alexjl.samazama.R
-import dev.alexjl.samazama.api.BOOKMETER_BASE_URL
 import dev.alexjl.samazama.api.DEFAULT_PROFILE_IMAGE_URL
 import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.UserProfile
 import dev.alexjl.samazama.data.sampleUserProfile
-import dev.alexjl.samazama.ui.icons.chevron_right
-import dev.alexjl.samazama.ui.icons.open_in_new
 import dev.alexjl.samazama.ui.icons.search
 
 private val ProfilePictureSize = 72.dp
@@ -84,8 +76,6 @@ fun HomeScreen(
     refreshing = refreshing,
     onRefresh = onRefresh
 ) {
-    val uriHandler = LocalUriHandler.current
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -117,18 +107,6 @@ fun HomeScreen(
                 onAction = onLogInClick
             )
         }
-        SectionHeader(stringResource(R.string.other))
-        SectionLink(
-            label = stringResource(R.string.visit_bookmeter),
-            onClick = { uriHandler.openUri(BOOKMETER_BASE_URL) },
-            icon = open_in_new
-        )
-        Text(
-            text = stringResource(R.string.about_unofficial, stringResource(R.string.app_name)),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            color = MaterialTheme.colorScheme.outline,
-            style = MaterialTheme.typography.bodySmall
-        )
     }
 }
 
@@ -261,21 +239,6 @@ internal fun SectionHeader(title: String, modifier: Modifier = Modifier) {
         modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
         color = MaterialTheme.colorScheme.primary,
         style = MaterialTheme.typography.titleSmall
-    )
-}
-
-@Composable
-private fun SectionLink(
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    icon: ImageVector = chevron_right
-) {
-    ListItem(
-        headlineContent = { Text(label) },
-        modifier = modifier.clickable(onClick = onClick),
-        trailingContent = { Icon(icon, contentDescription = null) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
     )
 }
 
