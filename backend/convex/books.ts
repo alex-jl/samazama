@@ -155,6 +155,55 @@ export const setPagesRead = mutation({
   },
 });
 
+export const setCharactersRead = mutation({
+  args: {
+    bookmeterId: v.number(),
+    charactersRead: v.number(),
+    totalCharacters: v.number(),
+  },
+  handler: async (ctx, { bookmeterId, charactersRead, totalCharacters }) => {
+    const userId = await requireUserId(ctx);
+    requireCount("charactersRead", charactersRead);
+    requireCount("totalCharacters", totalCharacters);
+    if (charactersRead > totalCharacters) {
+      throw new ConvexError(`charactersRead is more than the book's ${totalCharacters} characters`);
+    }
+    let book = await findBook(ctx, userId, bookmeterId);
+    if (book === null) {
+      const bookId = await ctx.db.insert("books", {
+        userId,
+        bookmeterId,
+        totalPages: 0,
+        totalCharacters,
+        pagesRead: 0,
+        charactersRead: 0,
+      });
+      book = (await ctx.db.get(bookId))!;
+    } else if (book.totalCharacters !== totalCharacters) {
+      await ctx.db.patch(book._id, { totalCharacters });
+    }
+    const pagesRead =
+      totalCharacters === 0
+        ? book.pagesRead
+        : Math.floor((charactersRead / totalCharacters) * book.totalPages);
+    const pagesDelta = pagesRead - book.pagesRead;
+    const charactersDelta = charactersRead - book.charactersRead;
+    if (pagesDelta !== 0) {
+      await ctx.db.patch(book._id, { pagesRead, charactersRead });
+      await ctx.db.insert("readingUpdates", {
+        userId,
+        bookId: book._id,
+        bookmeterId,
+        pagesRead,
+        charactersRead,
+        pagesDelta,
+        charactersDelta,
+      });
+    }
+    return pagesRead;
+  },
+});
+
 export const feed = query({
   args: { paginationOpts: paginationOptsValidator },
   handler: async (ctx, { paginationOpts }) => {
