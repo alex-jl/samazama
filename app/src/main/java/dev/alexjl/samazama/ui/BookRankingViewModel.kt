@@ -22,24 +22,36 @@ class BookRankingViewModel(
     var period by mutableStateOf(savedState.get<RankingPeriod>(PERIOD_KEY) ?: RankingPeriod.MONTH)
         private set
 
-    val rankings = Loadable(viewModelScope, "BookRankingViewModel", "Failed to load rankings") {
-        fetch(format, period)
+    private val formatRankings = BookFormat.entries.associateWith { format ->
+        Loadable(viewModelScope, "BookRankingViewModel", "Failed to load rankings") {
+            fetch(format, period)
+        }
     }
+    private val requested = mutableSetOf<BookFormat>()
+
+    val rankings: Loadable<List<Book>> get() = rankings(format)
+
+    fun rankings(format: BookFormat): Loadable<List<Book>> = formatRankings.getValue(format)
 
     init {
-        rankings.load()
+        loadIfNeeded(format)
+    }
+
+    fun loadIfNeeded(format: BookFormat) {
+        if (requested.add(format)) rankings(format).load()
     }
 
     fun selectFormat(format: BookFormat) {
+        if (format == this.format) return
         this.format = format
         savedState[FORMAT_KEY] = format
-        rankings.load()
+        loadIfNeeded(format)
     }
 
     fun selectPeriod(period: RankingPeriod) {
         this.period = period
         savedState[PERIOD_KEY] = period
-        rankings.load()
+        requested.forEach { rankings(it).load() }
     }
 
     private companion object {

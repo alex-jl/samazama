@@ -1,6 +1,7 @@
 package dev.alexjl.samazama.ui
 
 import android.content.res.Configuration.UI_MODE_NIGHT_YES
+import android.icu.text.CompactDecimalFormat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -44,7 +44,8 @@ import dev.alexjl.samazama.data.Book
 import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.sampleBooks
 import dev.alexjl.samazama.ui.icons.bookmarks
-import java.text.NumberFormat
+import dev.alexjl.samazama.ui.icons.chevron_right
+import java.util.Locale
 
 private val EdgePadding = 16.dp
 private val RankWidth = 40.dp
@@ -136,32 +137,59 @@ fun BookListEntry(
                 ) {
                     Text(
                         text = book.author,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f, fill = false),
                         style = MaterialTheme.typography.bodyMedium,
                         overflow = TextOverflow.Ellipsis,
                         maxLines = 1
                     )
                     if (book.registrationCount != null) {
-                        RegistrationChip(
-                            count = book.registrationCount,
-                            modifier = Modifier.padding(start = 8.dp)
-                        )
+                        RegistrationCount(count = book.registrationCount)
                     }
                 }
             }
+            Icon(
+                imageVector = chevron_right,
+                contentDescription = null,
+                modifier = Modifier
+                    .padding(start = 8.dp)
+                    .align(Alignment.CenterVertically),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
-        HorizontalDivider(modifier = Modifier.padding(horizontal = EdgePadding))
     }
 }
 
 @Composable
-internal fun RegistrationChip(count: Int, modifier: Modifier = Modifier) {
+private fun RegistrationCount(count: Int, modifier: Modifier = Modifier) {
     val description = pluralStringResource(R.plurals.registration_count, count, count)
-    InfoChip(
-        text = NumberFormat.getIntegerInstance().format(count),
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    val style = MaterialTheme.typography.bodySmall
+    Row(
         modifier = modifier.clearAndSetSemantics { contentDescription = description },
-        icon = bookmarks
-    )
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "·",
+            modifier = Modifier.padding(horizontal = 6.dp),
+            color = color,
+            style = style
+        )
+        Icon(
+            imageVector = bookmarks,
+            contentDescription = null,
+            modifier = Modifier
+                .padding(end = 2.dp)
+                .size(14.dp),
+            tint = color
+        )
+        Text(
+            text = CompactDecimalFormat.getInstance(Locale.getDefault(), CompactDecimalFormat.CompactStyle.SHORT)
+                .format(count),
+            color = color,
+            style = style,
+            maxLines = 1
+        )
+    }
 }
 
 @Composable

@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -28,10 +30,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,6 +66,15 @@ fun BookRankingScreen(
     onBookClick: (Book) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val formats = BookFormat.entries
+    val pagerState = rememberPagerState(initialPage = viewModel.format.ordinal) { formats.size }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }.collect { viewModel.selectFormat(formats[it]) }
+    }
+    LaunchedEffect(viewModel.format) {
+        val page = viewModel.format.ordinal
+        if (pagerState.currentPage != page) pagerState.animateScrollToPage(page)
+    }
     AppScreen(
         title = stringResource(R.string.book_rankings),
         modifier = modifier,
@@ -72,16 +85,26 @@ fun BookRankingScreen(
         },
         topBarSections = {
             FormatSelector(
-                selected = viewModel.format,
+                selected = formats[pagerState.targetPage],
                 onSelect = viewModel::selectFormat
             )
         }
     ) {
-        BookRankingContent(
-            rankings = viewModel.rankings.result,
-            onBookClick = onBookClick,
-            onRetry = viewModel.rankings::load
-        )
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize(),
+            beyondViewportPageCount = 1,
+            key = { formats[it] }
+        ) { page ->
+            val format = formats[page]
+            LaunchedEffect(format) { viewModel.loadIfNeeded(format) }
+            val rankings = viewModel.rankings(format)
+            BookRankingContent(
+                rankings = rankings.result,
+                onBookClick = onBookClick,
+                onRetry = rankings::load
+            )
+        }
     }
 }
 
