@@ -142,10 +142,15 @@ fun ConvexClient.subscribeToBooks(bookIds: List<Int>): Flow<Result<List<SyncedBo
 fun ConvexClient.subscribeToRecentBooks(limit: Int): Flow<Result<List<SyncedBook>>> =
     subscribe("books:recent", mapOf("limit" to limit.toDouble()))
 
-suspend fun ConvexClient.saveShelf(bookId: Int, shelf: SyncedShelf?) {
+suspend fun ConvexClient.saveShelf(bookId: Int, shelf: SyncedShelf?, aliasIds: List<Int>) {
     mutation<JsonElement?>(
         "books:setShelf",
-        mapOf("bookmeterId" to bookId.toDouble(), "source" to SYNC_SOURCE, "shelf" to shelf?.value)
+        mapOf(
+            "bookmeterId" to bookId.toDouble(),
+            "source" to SYNC_SOURCE,
+            "shelf" to shelf?.value,
+            "aliasBookmeterIds" to aliasIds.map { it.toDouble() }
+        )
     )
 }
 

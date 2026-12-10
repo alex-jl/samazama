@@ -131,7 +131,10 @@ class BookDetailsViewModel(
     private suspend fun showShelves(shelves: List<BookShelf>) {
         details.update { it.copy(shelves = shelves) }
         if (sync.loggedIn) {
-            loadResult(TAG, "Failed to sync the shelf") { sync.setShelf(bookId, shelves.firstOrNull()) }
+            val aliasIds = details.result?.getOrNull()?.editions.orEmpty().map { it.id }.filter { it != bookId }
+            loadResult(TAG, "Failed to sync the shelf") {
+                sync.setShelf(bookId, shelves.firstOrNull(), aliasIds)
+            }
         }
     }
 

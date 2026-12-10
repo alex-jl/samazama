@@ -51,11 +51,40 @@ function bookView(book: Doc<"books">) {
   };
 }
 
+const MAX_ALIASES = 50;
+
+async function replaceAliases(
+  ctx: MutationCtx,
+  book: Doc<"books">,
+  aliasBookmeterIds: number[],
+) {
+  if (aliasBookmeterIds.length > MAX_ALIASES) {
+    throw new ConvexError(`A book can have at most ${MAX_ALIASES} aliases`);
+  }
+  const existing = await ctx.db
+    .query("bookAliases")
+    .withIndex("by_book", (q) => q.eq("bookId", book._id))
+    .collect();
+  const wanted = new Set(aliasBookmeterIds.filter((id) => id !== book.bookmeterId));
+  for (const alias of existing) {
+    if (!wanted.delete(alias.aliasBookmeterId)) await ctx.db.delete(alias._id);
+  }
+  for (const aliasBookmeterId of wanted) {
+    await ctx.db.insert("bookAliases", { userId: book.userId, bookId: book._id, aliasBookmeterId });
+  }
+}
+
 export const setShelf = mutation({
-  args: { bookmeterId: v.number(), source: eventSource, shelf: v.union(shelf, v.null()) },
-  handler: async (ctx, { bookmeterId, source, shelf }) => {
+  args: {
+    bookmeterId: v.number(),
+    source: eventSource,
+    shelf: v.union(shelf, v.null()),
+    aliasBookmeterIds: v.optional(v.array(v.number())),
+  },
+  handler: async (ctx, { bookmeterId, source, shelf, aliasBookmeterIds }) => {
     const userId = await requireUserId(ctx);
     const book = await findOrTrackBook(ctx, userId, bookmeterId, source);
+    if (aliasBookmeterIds !== undefined) await replaceAliases(ctx, book, aliasBookmeterIds);
     const previousShelf = book.shelf ?? null;
     if (previousShelf === shelf) return null;
     await ctx.db.patch(book._id, { shelf: shelf ?? undefined });
@@ -128,10 +157,25 @@ export const byIds = query({
     if (bookmeterIds.length > MAX_BOOKS_BY_IDS) {
       throw new ConvexError(`At most ${MAX_BOOKS_BY_IDS} books can be read at once`);
     }
-    const books = await Promise.all(
-      [...new Set(bookmeterIds)].map((bookmeterId) => findBook(ctx, userId, bookmeterId)),
+    const found = await Promise.all(
+      [...new Set(bookmeterIds)].map(async (bookmeterId) => {
+        const book = await findBook(ctx, userId, bookmeterId);
+        if (book !== null) return { ...bookView(book), aliasOf: null };
+        const aliases = await ctx.db
+          .query("bookAliases")
+          .withIndex("by_user_and_alias", (q) =>
+            q.eq("userId", userId).eq("aliasBookmeterId", bookmeterId),
+          )
+          .take(MAX_ALIASES);
+        const aliasedBooks = (await Promise.all(aliases.map((alias) => ctx.db.get(alias.bookId))))
+          .filter((aliased) => aliased !== null);
+        const aliased = aliasedBooks.find((b) => b.shelf !== undefined) ?? aliasedBooks[0];
+        if (aliased === undefined) return null;
+        // The alias is reported under the id that was asked for.
+        return { ...bookView(aliased), bookmeterId, aliasOf: aliased.bookmeterId };
+      }),
     );
-    return books.filter((book) => book !== null).map(bookView);
+    return found.filter((book) => book !== null);
   },
 });
 

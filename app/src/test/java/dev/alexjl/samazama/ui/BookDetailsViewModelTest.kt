@@ -1,6 +1,7 @@
 package dev.alexjl.samazama.ui
 
 import dev.alexjl.samazama.api.ProgressUnit
+import dev.alexjl.samazama.data.BookEdition
 import dev.alexjl.samazama.data.BookReviewPage
 import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.sampleBookDetails
@@ -249,6 +250,24 @@ class BookDetailsViewModelTest {
             listOf(BookShelf.READING, BookShelf.READ, null).map { sampleBookDetails.id to it },
             sync.shelved
         )
+    }
+
+    @Test
+    fun `a shelf move sends the other editions as aliases`() {
+        val sync = FakeReadingSync()
+        val viewModel = BookDetailsViewModel(
+            bookId = sampleBookDetails.id,
+            session = FakeSession(),
+            sync = sync,
+            fetchDetails = {
+                sampleBookDetails.copy(editions = sampleBookDetails.editions + BookEdition(sampleBookDetails.id))
+            },
+            moveBook = { _, _, _, _ -> }
+        )
+
+        viewModel.moveToShelf(BookShelf.READING, readOn = null)
+
+        assertEquals(listOf(4965693, 550290), sync.aliases[sampleBookDetails.id])
     }
 
     @Test

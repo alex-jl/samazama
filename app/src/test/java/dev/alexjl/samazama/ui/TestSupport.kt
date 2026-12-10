@@ -38,6 +38,7 @@ class FakeReadingSync(
     val serverProgress = MutableStateFlow(progress)
     val logged = mutableListOf<Triple<Int, Int, Int>>()
     val shelved = mutableListOf<Pair<Int, BookShelf?>>()
+    val aliases = mutableMapOf<Int, List<Int>>()
 
     override fun progress(bookId: Int): Flow<ReadingProgress?> = serverProgress
 
@@ -47,8 +48,9 @@ class FakeReadingSync(
         serverProgress.value = ReadingProgress(ProgressUnit.PAGES, pagesRead, totalPages)
     }
 
-    override suspend fun setShelf(bookId: Int, shelf: BookShelf?) {
+    override suspend fun setShelf(bookId: Int, shelf: BookShelf?, aliasIds: List<Int>) {
         shelved += bookId to shelf
+        aliases[bookId] = aliasIds
     }
 
     override fun statuses(bookIds: List<Int>): Flow<Map<Int, ReadingStatus>> =

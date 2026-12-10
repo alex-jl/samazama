@@ -67,7 +67,7 @@ interface ReadingSync {
     val loggedIn: Boolean
     fun progress(bookId: Int): Flow<ReadingProgress?>
     suspend fun setPagesRead(bookId: Int, pagesRead: Int, totalPages: Int)
-    suspend fun setShelf(bookId: Int, shelf: BookShelf?)
+    suspend fun setShelf(bookId: Int, shelf: BookShelf?, aliasIds: List<Int>)
     fun statuses(bookIds: List<Int>): Flow<Map<Int, ReadingStatus>>
 }
 
@@ -169,8 +169,8 @@ object SyncStore : ReadingSync {
     override suspend fun setPagesRead(bookId: Int, pagesRead: Int, totalPages: Int) =
         client.recordPagesRead(bookId, pagesRead, totalPages)
 
-    override suspend fun setShelf(bookId: Int, shelf: BookShelf?) =
-        client.saveShelf(bookId, shelf?.toSyncedShelf())
+    override suspend fun setShelf(bookId: Int, shelf: BookShelf?, aliasIds: List<Int>) =
+        client.saveShelf(bookId, shelf?.toSyncedShelf(), aliasIds)
 
     override fun statuses(bookIds: List<Int>): Flow<Map<Int, ReadingStatus>> =
         client.subscribeToBooks(bookIds)

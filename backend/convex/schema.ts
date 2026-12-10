@@ -46,6 +46,15 @@ export default defineSchema({
     .index("by_user_and_bookmeter_id", ["userId", "bookmeterId"])
     .index("by_user_and_last_read", ["userId", "lastReadAt"]),
 
+  // Other editions of a tracked book, so a different format can show the book's shelf.
+  bookAliases: defineTable({
+    userId: v.id("users"),
+    bookId: v.id("books"),
+    aliasBookmeterId: v.number(),
+  })
+    .index("by_user_and_alias", ["userId", "aliasBookmeterId"])
+    .index("by_book", ["bookId"]),
+
   readingEvents: defineTable(
     v.union(
       v.object({ ...eventFields, kind: v.literal("tracked") }),
