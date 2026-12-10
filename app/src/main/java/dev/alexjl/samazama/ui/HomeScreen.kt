@@ -43,6 +43,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.alexjl.samazama.R
+import dev.alexjl.samazama.api.ProgressUnit
 import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.UserProfile
 import dev.alexjl.samazama.data.sampleBooks
@@ -332,8 +333,8 @@ private fun HomeScreenPreview() {
             onLogInClick = {},
             onRetryProfile = {},
             onSearchClick = {},
-            latestReadBook = Result.success(BookWithProgress(sampleBooks[0], ReadingProgress(320, totalPages = 320))),
-            lastReadBook = Result.success(BookWithProgress(sampleBooks[1], ReadingProgress(130, totalPages = 320))),
+            latestReadBook = Result.success(BookWithProgress(sampleBooks[0], ReadingProgress(ProgressUnit.PAGES, 320, 320))),
+            lastReadBook = Result.success(BookWithProgress(sampleBooks[1], ReadingProgress(ProgressUnit.PAGES, 130, 320))),
             wishPick = null
         )
     }

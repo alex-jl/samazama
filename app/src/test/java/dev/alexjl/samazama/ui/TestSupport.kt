@@ -3,13 +3,14 @@ package dev.alexjl.samazama.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import dev.alexjl.samazama.api.ProgressUnit
+import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.UserProfile
 import dev.alexjl.samazama.data.sampleUserProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -30,18 +31,23 @@ class MainDispatcherRule : TestWatcher() {
 class FakeReadingSync(
     override var loggedIn: Boolean = true,
     pagesRead: Int? = null,
-    var failLog: Boolean = false
+    var failLog: Boolean = false,
+    progress: ReadingProgress? = pagesRead?.let { ReadingProgress(ProgressUnit.PAGES, it, 400) }
 ) : ReadingSync {
-    val serverPagesRead = MutableStateFlow(pagesRead)
+    val serverProgress = MutableStateFlow(progress)
     val logged = mutableListOf<Triple<Int, Int, Int>>()
+    val shelved = mutableListOf<Pair<Int, BookShelf?>>()
 
-    override fun progress(bookId: Int): Flow<ReadingProgress?> =
-        serverPagesRead.map { pages -> pages?.let { ReadingProgress(it) } }
+    override fun progress(bookId: Int): Flow<ReadingProgress?> = serverProgress
 
     override suspend fun setPagesRead(bookId: Int, pagesRead: Int, totalPages: Int) {
         if (failLog) throw java.io.IOException("offline")
         logged += Triple(bookId, pagesRead, totalPages)
-        serverPagesRead.value = pagesRead
+        serverProgress.value = ReadingProgress(ProgressUnit.PAGES, pagesRead, totalPages)
+    }
+
+    override suspend fun setShelf(bookId: Int, shelf: BookShelf?) {
+        shelved += bookId to shelf
     }
 }
 

@@ -42,6 +42,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.alexjl.samazama.R
+import dev.alexjl.samazama.api.ProgressUnit
 import java.text.NumberFormat
 
 data class PageLogState(
@@ -64,10 +65,10 @@ internal fun ReadingProgressPanel(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
     ) {
-        val totalCharacters = progress?.totalCharacters ?: 0
-        val gaugeModifier = if (totalCharacters > 0) Modifier.weight(1f) else Modifier.fillMaxWidth(0.5f)
+        val characters = progress?.takeIf { it.unit == ProgressUnit.CHARACTERS && it.total > 0 }
+        val gaugeModifier = if (characters != null) Modifier.weight(1f) else Modifier.fillMaxWidth(0.5f)
         if (totalPages != null && totalPages > 0) {
-            val pagesRead = progress?.pagesRead ?: 0
+            val pagesRead = progress?.pagesRead(totalPages) ?: 0
             ProgressGauge(
                 value = pagesRead,
                 total = totalPages,
@@ -88,17 +89,17 @@ internal fun ReadingProgressPanel(
                 modifier = gaugeModifier
             )
         }
-        if (totalCharacters > 0) {
+        if (characters != null) {
             ProgressGauge(
-                value = progress?.charactersRead,
-                total = totalCharacters,
-                totalText = pluralStringResource(R.plurals.of_total_characters, totalCharacters, totalCharacters),
+                value = characters.read,
+                total = characters.total,
+                totalText = pluralStringResource(R.plurals.of_total_characters, characters.total, characters.total),
                 emptyText = "",
                 description = pluralStringResource(
                     R.plurals.characters_read_of_total,
-                    totalCharacters,
-                    progress?.charactersRead ?: 0,
-                    totalCharacters
+                    characters.total,
+                    characters.read,
+                    characters.total
                 ),
                 modifier = gaugeModifier
             )
@@ -106,7 +107,7 @@ internal fun ReadingProgressPanel(
     }
     if (showDialog && totalPages != null) {
         LogPagesDialog(
-            pagesRead = progress?.pagesRead,
+            pagesRead = progress?.pagesRead(totalPages),
             totalPages = totalPages,
             logging = state.logging,
             failed = state.failed,

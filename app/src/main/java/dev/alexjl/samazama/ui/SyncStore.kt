@@ -9,17 +9,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
 import dev.alexjl.samazama.BuildConfig
-import dev.alexjl.samazama.api.BookProgress
+import dev.alexjl.samazama.api.ProgressUnit
 import dev.alexjl.samazama.api.SignInRedirect
 import dev.alexjl.samazama.api.SyncAuthProvider
 import dev.alexjl.samazama.api.SyncTokens
+import dev.alexjl.samazama.api.SyncedProgress
 import dev.alexjl.samazama.api.completeGoogleSignIn
 import dev.alexjl.samazama.api.fetchBook
-import dev.alexjl.samazama.api.savePagesRead
+import dev.alexjl.samazama.api.recordPagesRead
+import dev.alexjl.samazama.api.saveShelf
 import dev.alexjl.samazama.api.startGoogleSignIn
-import dev.alexjl.samazama.api.subscribeToBookProgress
+import dev.alexjl.samazama.api.subscribeToBook
 import dev.alexjl.samazama.api.subscribeToRecentBooks
+import dev.alexjl.samazama.api.toSyncedShelf
 import dev.alexjl.samazama.data.Book
+import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.loadPendingSignInState
 import dev.alexjl.samazama.data.loadSyncTokens
 import dev.alexjl.samazama.data.savePendingSignInState
@@ -35,19 +39,20 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 data class ReadingProgress(
-    val pagesRead: Int,
-    val charactersRead: Int = 0,
-    val totalCharacters: Int = 0,
-    val totalPages: Int = 0
+    val unit: ProgressUnit,
+    val read: Int,
+    val total: Int
 ) {
     val fraction: Float
-        get() = when {
-            totalPages > 0 -> pagesRead.toFloat() / totalPages
-            totalCharacters > 0 -> charactersRead.toFloat() / totalCharacters
-            else -> 0f
-        }.coerceIn(0f, 1f)
+        get() = if (total > 0) (read.toFloat() / total).coerceIn(0f, 1f) else 0f
+
+    fun pagesRead(pageCount: Int): Int = when (unit) {
+        ProgressUnit.PAGES -> read.coerceAtMost(pageCount)
+        ProgressUnit.CHARACTERS -> (fraction * pageCount).roundToInt()
+    }
 }
 
 data class BookWithProgress(
@@ -59,10 +64,10 @@ interface ReadingSync {
     val loggedIn: Boolean
     fun progress(bookId: Int): Flow<ReadingProgress?>
     suspend fun setPagesRead(bookId: Int, pagesRead: Int, totalPages: Int)
+    suspend fun setShelf(bookId: Int, shelf: BookShelf?)
 }
 
-private fun BookProgress.toReadingProgress() =
-    ReadingProgress(pagesRead, charactersRead, totalCharacters, totalPages)
+private fun SyncedProgress.toReadingProgress() = ReadingProgress(unit, read, total)
 
 object SyncStore : ReadingSync {
     private const val TAG = "SyncStore"
@@ -135,7 +140,7 @@ object SyncStore : ReadingSync {
                         .map { recent ->
                             recent.firstOrNull()?.let { latest ->
                                 cachedBook(latest.bookmeterId)
-                                    ?.let { BookWithProgress(it, latest.progress.toReadingProgress()) }
+                                    ?.let { BookWithProgress(it, latest.progress?.toReadingProgress()) }
                             }
                         }
                 }
@@ -149,16 +154,19 @@ object SyncStore : ReadingSync {
                 ?.also { bookCache[bookId] = it }
 
     override fun progress(bookId: Int): Flow<ReadingProgress?> =
-        client.subscribeToBookProgress(bookId)
+        client.subscribeToBook(bookId)
             .onEach { result -> result.onFailure { Log.e(TAG, "Failed to load reading progress: ${it.message}") } }
             .filter { it.isSuccess }
             .map { result ->
-                result.getOrNull()?.toReadingProgress()
+                result.getOrNull()?.progress?.toReadingProgress()
             }
             .catch { Log.e(TAG, "Reading progress subscription failed: ${it.message}") }
 
     override suspend fun setPagesRead(bookId: Int, pagesRead: Int, totalPages: Int) =
-        client.savePagesRead(bookId, pagesRead, totalPages)
+        client.recordPagesRead(bookId, pagesRead, totalPages)
+
+    override suspend fun setShelf(bookId: Int, shelf: BookShelf?) =
+        client.saveShelf(bookId, shelf?.toSyncedShelf())
 
     fun logIn(context: Context) {
         if (loggingIn) return

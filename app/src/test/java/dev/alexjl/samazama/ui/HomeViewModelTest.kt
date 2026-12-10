@@ -95,8 +95,8 @@ class HomeViewModelTest {
             fetch = { _, shelf, page -> fetchShelf(shelf, page) }
         )
 
-        assertEquals(42, viewModel.latestReadBook?.getOrNull()?.progress?.pagesRead)
-        assertEquals(42, viewModel.wishPick?.getOrNull()?.progress?.pagesRead)
+        assertEquals(42, viewModel.latestReadBook?.getOrNull()?.progress?.read)
+        assertEquals(42, viewModel.wishPick?.getOrNull()?.progress?.read)
     }
 
     @Test

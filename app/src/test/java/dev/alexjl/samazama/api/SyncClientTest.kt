@@ -40,31 +40,42 @@ class SyncClientTest {
 
     @Test
     fun `reads the pages read from a tracked book`() {
-        val progress = json.decodeFromString<BookProgress>(
-            """{"_id":"k1","_creationTime":1.7e12,"bookmeterId":4965689,"pagesRead":120,"totalPages":372}"""
+        val book = json.decodeFromString<SyncedBook>(
+            """{"bookmeterId":4965689,"trackedAt":1.7e12,"lastReadAt":1.7e12,"shelf":"reading","progress":{"unit":"pages","read":120,"total":372,"fraction":0.32}}"""
         )
 
-        assertEquals(120, progress.pagesRead)
-    }
-
-    @Test
-    fun `reads the recently read books`() {
-        val books = json.decodeFromString<List<RecentBook>>(
-            """[{"bookmeterId":4965689,"pagesRead":120,"totalPages":372,"charactersRead":0,"totalCharacters":0,"lastReadAt":1.7e12}]"""
-        )
-
-        assertEquals(4965689, books.single().bookmeterId)
-        assertEquals(120, books.single().progress.pagesRead)
-        assertEquals(372, books.single().progress.totalPages)
+        assertEquals(SyncedProgress(ProgressUnit.PAGES, 120.0, 372.0), book.progress)
+        assertEquals(120, book.progress?.read)
     }
 
     @Test
     fun `reads the characters read from a tracked book`() {
-        val progress = json.decodeFromString<BookProgress>(
-            """{"_id":"k1","_creationTime":1.7e12,"bookmeterId":4965689,"pagesRead":120,"totalPages":372,"charactersRead":5000,"totalCharacters":180000}"""
+        val book = json.decodeFromString<SyncedBook>(
+            """{"bookmeterId":4965689,"trackedAt":1.7e12,"lastReadAt":1.7e12,"shelf":"reading","progress":{"unit":"characters","read":5000,"total":180000,"fraction":0.03}}"""
         )
 
-        assertEquals(5000, progress.charactersRead)
-        assertEquals(180000, progress.totalCharacters)
+        assertEquals(ProgressUnit.CHARACTERS, book.progress?.unit)
+        assertEquals(5000, book.progress?.read)
+        assertEquals(180000, book.progress?.total)
+    }
+
+    @Test
+    fun `reads a tracked book without progress`() {
+        val book = json.decodeFromString<SyncedBook>(
+            """{"bookmeterId":4965689,"trackedAt":1.7e12,"lastReadAt":1.7e12,"shelf":"owned","progress":null}"""
+        )
+
+        assertNull(book.progress)
+        assertEquals(SyncedShelf.OWNED, book.shelf)
+    }
+
+    @Test
+    fun `reads the recently read books`() {
+        val books = json.decodeFromString<List<SyncedBook>>(
+            """[{"bookmeterId":4965689,"trackedAt":1.7e12,"lastReadAt":1.7e12,"shelf":"reading","progress":{"unit":"pages","read":120,"total":372,"fraction":0.32}}]"""
+        )
+
+        assertEquals(4965689, books.single().bookmeterId)
+        assertEquals(372, books.single().progress?.total)
     }
 }

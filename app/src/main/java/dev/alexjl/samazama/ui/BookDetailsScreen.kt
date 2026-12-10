@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import coil3.compose.AsyncImage
 import dev.alexjl.samazama.R
+import dev.alexjl.samazama.api.ProgressUnit
 import dev.alexjl.samazama.ui.theme.SerifFontFamily
 import dev.alexjl.samazama.data.BookDetails
 import dev.alexjl.samazama.data.BookEdition
@@ -521,7 +522,7 @@ private fun BookDetailsContentPreview() {
             reviews = MoreItems(sampleBookDetails.reviews.reviews, hasMore = true),
             movingToShelf = null,
             shelfMoveFailed = false,
-            pageLog = PageLogState(ReadingProgress(120, 41_250, 132_800)),
+            pageLog = PageLogState(ReadingProgress(ProgressUnit.CHARACTERS, 41_250, 132_800)),
             onLoadMoreReviews = {},
             onMoveToShelf = { _, _ -> },
             onRemoveFromShelves = {},

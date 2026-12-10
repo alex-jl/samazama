@@ -1,5 +1,6 @@
 package dev.alexjl.samazama.ui
 
+import dev.alexjl.samazama.api.ProgressUnit
 import dev.alexjl.samazama.data.BookReviewPage
 import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.sampleBookDetails
@@ -211,9 +212,60 @@ class BookDetailsViewModelTest {
             fetchDetails = { sampleBookDetails }
         )
 
-        sync.serverPagesRead.value = 90
+        sync.serverProgress.value = ReadingProgress(ProgressUnit.PAGES, 90, 372)
 
         assertEquals(90, viewModel.pagesRead)
+    }
+
+    @Test
+    fun `estimates the pages read from characters read elsewhere`() {
+        val viewModel = BookDetailsViewModel(
+            bookId = sampleBookDetails.id,
+            session = FakeSession(),
+            sync = FakeReadingSync(progress = ReadingProgress(ProgressUnit.CHARACTERS, 50_000, 200_000)),
+            fetchDetails = { sampleBookDetails }
+        )
+
+        assertEquals(93, viewModel.pagesRead)
+    }
+
+    @Test
+    fun `shelf moves and removals are synced`() {
+        val sync = FakeReadingSync()
+        val viewModel = BookDetailsViewModel(
+            bookId = sampleBookDetails.id,
+            session = FakeSession(),
+            sync = sync,
+            fetchDetails = { sampleBookDetails },
+            moveBook = { _, _, _, _ -> },
+            removeBook = { _, _ -> }
+        )
+
+        viewModel.moveToShelf(BookShelf.READING, readOn = null)
+        viewModel.moveToShelf(BookShelf.READ, readOn = null)
+        viewModel.removeFromShelves()
+
+        assertEquals(
+            listOf(BookShelf.READING, BookShelf.READ, null).map { sampleBookDetails.id to it },
+            sync.shelved
+        )
+    }
+
+    @Test
+    fun `a failed move syncs the shelf the book is really on`() {
+        val sync = FakeReadingSync()
+        val viewModel = BookDetailsViewModel(
+            bookId = sampleBookDetails.id,
+            session = FakeSession(),
+            sync = sync,
+            fetchDetails = { sampleBookDetails },
+            fetchShelves = { _, _ -> listOf(BookShelf.STACKED) },
+            moveBook = { _, _, _, _ -> throw IOException("offline") }
+        )
+
+        viewModel.moveToShelf(BookShelf.READ, readOn = null)
+
+        assertEquals(listOf(sampleBookDetails.id to BookShelf.STACKED), sync.shelved)
     }
 
     @Test

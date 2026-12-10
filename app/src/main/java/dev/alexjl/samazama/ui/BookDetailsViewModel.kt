@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dev.alexjl.samazama.api.ProgressUnit
 import dev.alexjl.samazama.api.fetchBookDetails
 import dev.alexjl.samazama.api.fetchBookReviews
 import dev.alexjl.samazama.api.fetchBookShelves
@@ -52,7 +53,16 @@ class BookDetailsViewModel(
     val canLogPages: Boolean get() = sync.loggedIn
     var progress by mutableStateOf<ReadingProgress?>(null)
         private set
-    val pagesRead: Int? get() = progress?.pagesRead
+    val pagesRead: Int?
+        get() {
+            val progress = progress ?: return null
+            val pageCount = details.result?.getOrNull()?.pageCount
+            return when {
+                pageCount != null -> progress.pagesRead(pageCount)
+                progress.unit == ProgressUnit.PAGES -> progress.read
+                else -> null
+            }
+        }
     var loggingPages by mutableStateOf(false)
         private set
     var logPagesFailed by mutableStateOf(false)
@@ -77,7 +87,7 @@ class BookDetailsViewModel(
                 sync.setPagesRead(bookId, newPagesRead, totalPages)
             }
                 .onSuccess {
-                    progress = progress?.copy(pagesRead = newPagesRead) ?: ReadingProgress(newPagesRead)
+                    progress = ReadingProgress(ProgressUnit.PAGES, newPagesRead, totalPages)
                 }
                 .onFailure { logPagesFailed = true }
             loggingPages = false
@@ -94,7 +104,7 @@ class BookDetailsViewModel(
             }
             // A failed move may have got partway, so the shelves are read back rather than assumed.
             val shelves = if (moved.isSuccess) listOf(shelf) else fetchCurrentShelves()
-            if (shelves != null) details.update { it.copy(shelves = shelves) }
+            if (shelves != null) showShelves(shelves)
             movingToShelf = null
             shelfMoveFailed = moved.isFailure
             session.onShelvesChanged()
@@ -111,10 +121,17 @@ class BookDetailsViewModel(
                 removeBook(session.profile?.id, bookId)
             }
             val newShelves = if (removed.isSuccess) emptyList() else fetchCurrentShelves()
-            if (newShelves != null) details.update { it.copy(shelves = newShelves) }
+            if (newShelves != null) showShelves(newShelves)
             movingToShelf = null
             shelfMoveFailed = removed.isFailure
             session.onShelvesChanged()
+        }
+    }
+
+    private suspend fun showShelves(shelves: List<BookShelf>) {
+        details.update { it.copy(shelves = shelves) }
+        if (sync.loggedIn) {
+            loadResult(TAG, "Failed to sync the shelf") { sync.setShelf(bookId, shelves.firstOrNull()) }
         }
     }
 
