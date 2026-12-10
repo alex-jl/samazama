@@ -254,9 +254,11 @@ fun MyApp(
                 SettingsScreen(
                     themeMode = themeMode,
                     onThemeModeChange = onThemeModeChange,
-                    loggedIn = SessionStore.loggedIn?.getOrNull() == true,
+                    profile = SessionStore.profile,
+                    loggedIn = SessionStore.loggedIn?.getOrNull(),
                     loggingOut = SessionStore.loggingOut,
                     logOutFailed = SessionStore.logOutFailed,
+                    onLogInClick = { navController.navigate(LoginRoute) },
                     onLogOutClick = SessionStore::logOut,
                     syncLoggedIn = SyncStore.loggedIn,
                     syncLoggingIn = SyncStore.loggingIn,

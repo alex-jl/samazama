@@ -14,18 +14,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,24 +38,18 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.alexjl.samazama.R
-import dev.alexjl.samazama.api.DEFAULT_PROFILE_IMAGE_URL
 import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.UserProfile
 import dev.alexjl.samazama.data.sampleBooks
 import dev.alexjl.samazama.data.sampleUserProfile
 import dev.alexjl.samazama.ui.icons.search
+import java.text.NumberFormat
 import kotlin.math.roundToInt
-
-private val ProfilePictureSize = 72.dp
-
-private val PlaceholderProfile =
-    UserProfile(id = 0, name = "", imageUrl = DEFAULT_PROFILE_IMAGE_URL)
 
 @Composable
 fun HomeScreen(
@@ -93,8 +85,9 @@ fun HomeScreen(
         when {
             loggedIn == null -> {
                 val loadingLabel = stringResource(R.string.loading_profile)
-                ProfileSummary(
+                ShelfButtons(
                     profile = null,
+                    loading = true,
                     modifier = Modifier.clearAndSetSemantics {
                         contentDescription = loadingLabel
                         progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
@@ -106,7 +99,7 @@ fun HomeScreen(
                 actionLabel = stringResource(R.string.retry),
                 onAction = onRetryProfile
             )
-            profile != null -> ProfileSummary(
+            profile != null -> ShelfButtons(
                 profile = profile,
                 onShelfClick = onShelfClick
             )
@@ -218,42 +211,40 @@ private fun ProfilePlaceholder(
     onAction: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        ProfileSummary(
-            profile = PlaceholderProfile,
+    Column(modifier = modifier) {
+        ShelfButtons(
+            profile = null,
             modifier = Modifier
-                .alpha(0.25f)
+                .alpha(0.38f)
                 .clearAndSetSemantics {}
         )
-        Surface(
-            modifier = Modifier.padding(horizontal = 32.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.8f)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.titleSmall,
-                    textAlign = TextAlign.Center
-                )
-                Button(onClick = onAction, modifier = Modifier.padding(top = 8.dp)) {
-                    Text(actionLabel)
-                }
+            Text(
+                text = message,
+                modifier = Modifier.weight(1f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium
+            )
+            FilledTonalButton(onClick = onAction, modifier = Modifier.padding(start = 12.dp)) {
+                Text(actionLabel)
             }
         }
     }
 }
 
 @Composable
-private fun ProfileSummary(
+private fun ShelfButtons(
     profile: UserProfile?,
     modifier: Modifier = Modifier,
+    loading: Boolean = false,
     onShelfClick: ((BookShelf) -> Unit)? = null
 ) {
-    val skeletonAlpha: (() -> Float)? = if (profile == null) {
+    val skeletonAlpha: (() -> Float)? = if (loading) {
         val pulse = rememberInfiniteTransition(label = "skeleton").animateFloat(
             initialValue = 1f,
             targetValue = 0.5f,
@@ -264,70 +255,57 @@ private fun ProfileSummary(
     } else {
         null
     }
+    val countStyle = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum")
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (skeletonAlpha != null) {
-                Box(
-                    modifier = Modifier
-                        .size(ProfilePictureSize)
-                        .graphicsLayer { alpha = skeletonAlpha() }
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                )
-                TextSkeleton(
-                    style = MaterialTheme.typography.headlineSmall,
-                    width = 160.dp,
-                    alpha = skeletonAlpha,
-                    modifier = Modifier.padding(start = 16.dp)
-                )
-            } else if (profile != null) {
-                AsyncImage(
-                    model = profile.imageUrl,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(ProfilePictureSize)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                    contentScale = ContentScale.Crop
-                )
-                Text(
-                    text = profile.name,
-                    modifier = Modifier.padding(start = 16.dp),
-                    style = MaterialTheme.typography.headlineSmall,
-                    overflow = TextOverflow.Ellipsis,
-                    maxLines = 2
-                )
-            }
-        }
-        Row(modifier = Modifier.fillMaxWidth()) {
-            listOf(
-                BookShelf.READ to profile?.readCount,
-                BookShelf.READING to profile?.readingCount,
-                BookShelf.STACKED to profile?.stackedCount,
-                BookShelf.WISH to profile?.wishCount,
-            ).forEach { (shelf, count) ->
-                BookCount(
-                    labelRes = shelf.labelRes,
-                    count = count,
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(8.dp))
-                        .then(
-                            if (onShelfClick != null) {
-                                Modifier.clickable { onShelfClick(shelf) }
-                            } else {
-                                Modifier
-                            }
+        listOf(
+            BookShelf.READ to profile?.readCount,
+            BookShelf.READING to profile?.readingCount,
+            BookShelf.STACKED to profile?.stackedCount,
+            BookShelf.WISH to profile?.wishCount,
+        ).chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { (shelf, count) ->
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .then(
+                                if (onShelfClick != null) {
+                                    Modifier.clickable { onShelfClick(shelf) }
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(shelf.labelRes),
+                            modifier = Modifier.weight(1f),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium,
+                            overflow = TextOverflow.Ellipsis,
+                            maxLines = 1
                         )
-                        .padding(vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    skeletonAlpha = skeletonAlpha
-                )
+                        if (skeletonAlpha != null) {
+                            TextSkeleton(style = countStyle, width = 32.dp, alpha = skeletonAlpha)
+                        } else {
+                            Text(
+                                text = count?.let { NumberFormat.getIntegerInstance().format(it) } ?: "–",
+                                modifier = Modifier.padding(start = 8.dp),
+                                style = countStyle,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
             }
         }
     }
