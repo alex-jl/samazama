@@ -53,19 +53,25 @@ class HomeViewModel(
                     }
                 }
         }
-        withProgress({ latestReadBookOnly }) { latestReadBook = it }
-        withProgress({ wishPickOnly }) { wishPick = it }
+        withProgress({ latestReadBookOnly }, completed = true) { latestReadBook = it }
+        withProgress({ wishPickOnly }, completed = false) { wishPick = it }
     }
 
-    private fun withProgress(book: () -> Result<Book?>?, set: (Result<BookWithProgress?>?) -> Unit) {
+    private fun withProgress(
+        book: () -> Result<Book?>?,
+        completed: Boolean,
+        set: (Result<BookWithProgress?>?) -> Unit
+    ) {
         viewModelScope.launch {
             snapshotFlow { book() to sync.loggedIn }
                 .distinctUntilChanged()
                 .collectLatest { (result, loggedIn) ->
-                    set(result?.map { it?.let(::BookWithProgress) })
+                    set(result?.map { it?.let { book -> BookWithProgress(book, completed = completed) } })
                     val current = result?.getOrNull()
                     if (current != null && loggedIn) {
-                        sync.progress(current.id).collect { set(Result.success(BookWithProgress(current, it))) }
+                        sync.progress(current.id).collect {
+                            set(Result.success(BookWithProgress(current, it, completed)))
+                        }
                     }
                 }
         }

@@ -57,7 +57,8 @@ data class ReadingProgress(
 
 data class BookWithProgress(
     val book: Book,
-    val progress: ReadingProgress? = null
+    val progress: ReadingProgress? = null,
+    val completed: Boolean = false
 )
 
 interface ReadingSync {

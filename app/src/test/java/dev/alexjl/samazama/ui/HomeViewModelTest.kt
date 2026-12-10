@@ -112,6 +112,20 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `only the latest read book is completed`() {
+        listOf(true, false).forEach { loggedIn ->
+            val viewModel = HomeViewModel(
+                FakeSession(),
+                FakeReadingSync(loggedIn = loggedIn, pagesRead = 42),
+                fetch = { _, shelf, page -> fetchShelf(shelf, page) }
+            )
+
+            assertEquals(true, viewModel.latestReadBook?.getOrNull()?.completed)
+            assertEquals(false, viewModel.wishPick?.getOrNull()?.completed)
+        }
+    }
+
+    @Test
     fun `shows nothing when logged out`() {
         val viewModel = HomeViewModel(FakeSession(profile = null), FakeReadingSync(), fetch = { _, shelf, page -> fetchShelf(shelf, page) })
 

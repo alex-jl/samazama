@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledTonalButton
@@ -48,6 +50,7 @@ import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.UserProfile
 import dev.alexjl.samazama.data.sampleBooks
 import dev.alexjl.samazama.data.sampleUserProfile
+import dev.alexjl.samazama.ui.icons.check
 import dev.alexjl.samazama.ui.icons.search
 import java.text.NumberFormat
 import kotlin.math.roundToInt
@@ -192,18 +195,46 @@ private fun HomeBookColumn(
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentScale = ContentScale.Crop
         )
-        val fraction = entry?.progress?.fraction ?: 0f
-        val description = stringResource(R.string.percent_read, (fraction * 100).roundToInt())
-        LinearProgressIndicator(
-            progress = { fraction },
+        val completed = entry?.completed == true
+        val fraction = if (completed) 1f else entry?.progress?.fraction ?: 0f
+        val description = if (completed) {
+            stringResource(R.string.finished)
+        } else {
+            stringResource(R.string.percent_read, (fraction * 100).roundToInt())
+        }
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 8.dp)
+                .padding(top = 2.dp)
+                .height(CompletedBadgeSize)
                 .clearAndSetSemantics { contentDescription = description },
-            drawStopIndicator = {}
-        )
+            contentAlignment = Alignment.Center
+        ) {
+            LinearProgressIndicator(
+                progress = { fraction },
+                modifier = Modifier.fillMaxWidth(),
+                drawStopIndicator = {}
+            )
+            if (completed) {
+                Box(
+                    modifier = Modifier
+                        .size(CompletedBadgeSize)
+                        .background(MaterialTheme.colorScheme.primary, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = check,
+                        contentDescription = null,
+                        modifier = Modifier.size(12.dp),
+                        tint = MaterialTheme.colorScheme.onPrimary
+                    )
+                }
+            }
+        }
     }
 }
+
+private val CompletedBadgeSize = 16.dp
 
 @Composable
 private fun ProfilePlaceholder(
@@ -333,7 +364,7 @@ private fun HomeScreenPreview() {
             onLogInClick = {},
             onRetryProfile = {},
             onSearchClick = {},
-            latestReadBook = Result.success(BookWithProgress(sampleBooks[0], ReadingProgress(ProgressUnit.PAGES, 320, 320))),
+            latestReadBook = Result.success(BookWithProgress(sampleBooks[0], ReadingProgress(ProgressUnit.PAGES, 280, 320), completed = true)),
             lastReadBook = Result.success(BookWithProgress(sampleBooks[1], ReadingProgress(ProgressUnit.PAGES, 130, 320))),
             wishPick = null
         )

@@ -95,6 +95,7 @@
     <string name="sample">Sample</string>
     <string name="hoshi">Hoshi Reader</string>
     <string name="percent_read">%d%% read</string>
+    <string name="finished">Finished</string>
     <string name="bookwalker">Book Walker</string>
     <string name="amazon">Amazon</string>
     <string name="unknown_format">Unknown format</string>
