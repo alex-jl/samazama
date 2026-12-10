@@ -76,7 +76,14 @@ fun SettingsScreen(
                 SegmentedButton(
                     selected = option == themeMode,
                     onClick = { onThemeModeChange(option) },
-                    shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size)
+                    shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        inactiveContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        activeBorderColor = Color.Transparent,
+                        inactiveBorderColor = Color.Transparent
+                    ),
+                    icon = {}
                 ) {
                     Text(stringResource(option.labelRes))
                 }
@@ -131,38 +138,39 @@ fun SettingsScreen(
             )
         }
         SectionHeader(stringResource(R.string.sync_server))
-        ListItem(
-            headlineContent = {
-                Text(
-                    stringResource(
-                        when {
-                            syncLoggingIn -> R.string.logging_in
-                            syncLoggedIn -> R.string.log_out
-                            else -> R.string.log_in_with_google
-                        }
+        if (syncLoggedIn) {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.logged_in_with_google)) },
+                trailingContent = {
+                    OutlinedButton(onClick = onSyncLogOutClick) {
+                        Text(stringResource(R.string.log_out))
+                    }
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+            )
+        } else {
+            ListItem(
+                headlineContent = {
+                    Text(
+                        stringResource(
+                            if (syncLoggingIn) R.string.logging_in else R.string.log_in_with_google
+                        )
                     )
-                )
-            },
-            modifier = Modifier.clickable(
-                enabled = !syncLoggingIn,
-                onClick = if (syncLoggedIn) onSyncLogOutClick else onSyncLogInClick
-            ),
-            supportingContent = when {
-                syncLogInFailed -> {
+                },
+                modifier = Modifier.clickable(enabled = !syncLoggingIn, onClick = onSyncLogInClick),
+                supportingContent = if (syncLogInFailed) {
                     {
                         Text(
                             text = stringResource(R.string.failed_to_log_in),
                             color = MaterialTheme.colorScheme.error
                         )
                     }
-                }
-                syncLoggedIn -> {
-                    { Text(stringResource(R.string.logged_in_with_google)) }
-                }
-                else -> null
-            },
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-        )
+                } else {
+                    null
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+            )
+        }
         SectionHeader(stringResource(R.string.other))
         ListItem(
             headlineContent = { Text(stringResource(R.string.visit_bookmeter)) },
