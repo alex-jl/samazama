@@ -4,15 +4,18 @@ import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import android.icu.text.CompactDecimalFormat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,7 +35,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -48,10 +52,13 @@ import dev.alexjl.samazama.ui.icons.chevron_right
 import java.util.Locale
 
 private val EdgePadding = 16.dp
-private val RankWidth = 40.dp
 private val CoverWidth = 64.dp
 private val CoverHeight = 96.dp
 private val CoverTextGap = 16.dp
+private val RankBadgeMinWidth = 20.dp
+private val RankBadgeHeight = 18.dp
+private val RankBadgeOverhang = 5.dp
+private val RankBadgeShape = RoundedCornerShape(6.dp)
 
 /** Suffixes such as the " (新潮文庫 お 37-66)" of "幽冥の岸　十二国記 (新潮文庫 お 37-66)". */
 internal val IMPRINT_SUFFIX = Regex("\\s*\\([^()]*\\)\\s*$")
@@ -72,24 +79,9 @@ fun BookListEntry(
     ) {
         Row(
             modifier = Modifier
-                .padding(horizontal = EdgePadding, vertical = 12.dp)
+                .padding(horizontal = EdgePadding, vertical = 8.dp)
                 .height(IntrinsicSize.Min)
         ) {
-            if (displayIndex != null) {
-                Text(
-                    text = displayIndex.toString(),
-                    modifier = Modifier
-                        .width(RankWidth)
-                        .padding(end = 8.dp)
-                        .align(Alignment.CenterVertically),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontFeatureSettings = "tnum"
-                    ),
-                    textAlign = TextAlign.Center,
-                    maxLines = 1
-                )
-            }
             Box(modifier = Modifier.size(width = CoverWidth, height = CoverHeight)) {
                 AsyncImage(
                     model = book.imageUrl,
@@ -106,6 +98,14 @@ fun BookListEntry(
                         .align(Alignment.TopEnd)
                         .padding(4.dp)
                 )
+                if (displayIndex != null) {
+                    RankBadge(
+                        rank = displayIndex,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .offset(x = -RankBadgeOverhang, y = -RankBadgeOverhang)
+                    )
+                }
             }
             Column(
                 modifier = Modifier
@@ -156,6 +156,35 @@ fun BookListEntry(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
+}
+
+@Composable
+private fun RankBadge(rank: Int, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .defaultMinSize(minWidth = RankBadgeMinWidth, minHeight = RankBadgeHeight)
+            .background(MaterialTheme.colorScheme.inverseSurface, RankBadgeShape)
+            .border(1.dp, MaterialTheme.colorScheme.surface, RankBadgeShape)
+            .padding(horizontal = 5.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        val labelSmall = MaterialTheme.typography.labelSmall
+        Text(
+            text = rank.toString(),
+            color = MaterialTheme.colorScheme.inverseOnSurface,
+            fontWeight = FontWeight.Bold,
+            style = labelSmall.copy(
+                fontFeatureSettings = "tnum",
+                lineHeight = labelSmall.fontSize,
+                lineHeightStyle = LineHeightStyle(
+                    alignment = LineHeightStyle.Alignment.Center,
+                    trim = LineHeightStyle.Trim.Both
+                )
+            ),
+            softWrap = false,
+            maxLines = 1
+        )
     }
 }
 
