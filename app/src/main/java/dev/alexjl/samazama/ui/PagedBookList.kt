@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import dev.alexjl.samazama.R
 import dev.alexjl.samazama.data.Book
 import dev.alexjl.samazama.data.BookPage
+import dev.alexjl.samazama.data.BookShelf
 
 private const val VISIBLE_PAGE_NUMBERS = 5
 
@@ -39,7 +40,8 @@ internal fun PagedBookList(
     emptyMessage: String,
     onBookClick: (Book) -> Unit,
     onPageChange: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    shelf: BookShelf? = null
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         if (results.books.isEmpty()) {
@@ -62,7 +64,8 @@ internal fun PagedBookList(
             BookList(
                 books = results.books,
                 onBookClick = onBookClick,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
+                shelf = shelf
             )
         }
         val paged = results.pageCount > 1 || results.page > 1

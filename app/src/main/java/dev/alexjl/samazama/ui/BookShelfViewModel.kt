@@ -11,13 +11,16 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 class BookShelfViewModel(
-    userId: Int,
+    private val userId: Int,
     val shelf: BookShelf,
     private val savedState: SavedStateHandle,
-    session: Session = SessionStore,
+    private val session: Session = SessionStore,
     fetch: suspend (userId: Int, shelf: BookShelf, page: Int) -> BookPage = ::fetchShelf
 ) : ViewModel() {
     private var page = savedState.get<Int>(PAGE_KEY) ?: 1
+
+    val ownShelf: BookShelf?
+        get() = shelf.takeIf { userId == session.profile?.id }
 
     val books = Loadable(viewModelScope, "BookShelfViewModel", "Failed to load shelf") {
         fetch(userId, shelf, page)

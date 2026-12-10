@@ -119,6 +119,22 @@ export const get = query({
   },
 });
 
+const MAX_BOOKS_BY_IDS = 100;
+
+export const byIds = query({
+  args: { bookmeterIds: v.array(v.number()) },
+  handler: async (ctx, { bookmeterIds }) => {
+    const userId = await requireUserId(ctx);
+    if (bookmeterIds.length > MAX_BOOKS_BY_IDS) {
+      throw new ConvexError(`At most ${MAX_BOOKS_BY_IDS} books can be read at once`);
+    }
+    const books = await Promise.all(
+      [...new Set(bookmeterIds)].map((bookmeterId) => findBook(ctx, userId, bookmeterId)),
+    );
+    return books.filter((book) => book !== null).map(bookView);
+  },
+});
+
 export const list = query({
   args: {},
   handler: async (ctx) => {

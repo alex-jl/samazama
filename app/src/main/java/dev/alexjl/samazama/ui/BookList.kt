@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
@@ -15,6 +16,7 @@ import coil3.compose.AsyncImagePreviewHandler
 import coil3.compose.LocalAsyncImagePreviewHandler
 import dev.alexjl.samazama.R
 import dev.alexjl.samazama.data.Book
+import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.sampleBooks
 import dev.alexjl.samazama.ui.theme.SamazamaTheme
 
@@ -23,18 +25,23 @@ fun BookList(
     books: List<Book>,
     onBookClick: (Book) -> Unit,
     modifier: Modifier = Modifier,
-    numbered: Boolean = false
+    numbered: Boolean = false,
+    shelf: BookShelf? = null
 ) {
+    val statuses = rememberReadingStatuses(remember(books) { books.map { it.id } })
     LazyColumn(modifier = modifier) {
         itemsIndexed(items = books) { i, book ->
             BookListEntry(
                 book = book,
                 onClick = { onBookClick(book) },
-                displayIndex = if (numbered) i + 1 else null
+                displayIndex = if (numbered) i + 1 else null,
+                status = statuses?.invoke(book.id)?.withShelf(shelf)
             )
         }
     }
 }
+
+private fun ReadingStatus.withShelf(shelf: BookShelf?) = if (shelf != null) copy(shelf = shelf) else this
 
 @OptIn(ExperimentalCoilApi::class)
 @Composable

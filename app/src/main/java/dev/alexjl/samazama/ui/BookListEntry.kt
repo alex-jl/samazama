@@ -4,11 +4,13 @@ import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,8 +38,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.alexjl.samazama.R
+import dev.alexjl.samazama.api.ProgressUnit
 import dev.alexjl.samazama.ui.theme.SerifFontFamily
 import dev.alexjl.samazama.data.Book
+import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.sampleBooks
 import dev.alexjl.samazama.ui.icons.bookmarks
 import java.text.NumberFormat
@@ -56,7 +60,8 @@ fun BookListEntry(
     book: Book,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    displayIndex: Int? = null
+    displayIndex: Int? = null,
+    status: ReadingStatus? = null
 ) {
     Column(
         modifier = modifier.clickable(
@@ -84,15 +89,23 @@ fun BookListEntry(
                     maxLines = 1
                 )
             }
-            AsyncImage(
-                model = book.imageUrl,
-                contentDescription = "Cover image for " + book.title,
-                modifier = Modifier
-                    .size(width = CoverWidth, height = CoverHeight)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentScale = ContentScale.Crop
-            )
+            Box(modifier = Modifier.size(width = CoverWidth, height = CoverHeight)) {
+                AsyncImage(
+                    model = book.imageUrl,
+                    contentDescription = "Cover image for " + book.title,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    contentScale = ContentScale.Crop
+                )
+                ShelfBadge(
+                    shelf = status?.takeUnless { it.loading }?.shelf,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp)
+                )
+            }
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -206,6 +219,11 @@ private fun BookListEntryPreview() {
 @Composable
 private fun NumberedBookListEntryPreview() {
     BookPreviewTheme {
-        BookListEntry(sampleBooks.first(), onClick = {}, displayIndex = 1)
+        BookListEntry(
+            sampleBooks.first(),
+            onClick = {},
+            displayIndex = 1,
+            status = ReadingStatus(ReadingProgress(ProgressUnit.PAGES, 130, 320), BookShelf.READING)
+        )
     }
 }

@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -49,6 +50,11 @@ class FakeReadingSync(
     override suspend fun setShelf(bookId: Int, shelf: BookShelf?) {
         shelved += bookId to shelf
     }
+
+    override fun statuses(bookIds: List<Int>): Flow<Map<Int, ReadingStatus>> =
+        serverProgress.map { progress ->
+            bookIds.associateWith { ReadingStatus(progress, shelved.lastOrNull { s -> s.first == it }?.second) }
+        }
 }
 
 class FakeSession(override var profile: UserProfile? = sampleUserProfile) : Session {

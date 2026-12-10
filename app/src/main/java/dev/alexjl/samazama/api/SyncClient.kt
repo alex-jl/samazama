@@ -99,6 +99,13 @@ fun BookShelf.toSyncedShelf() = when (this) {
     BookShelf.READ -> SyncedShelf.COMPLETED
 }
 
+fun SyncedShelf.toBookShelf() = when (this) {
+    SyncedShelf.WISH -> BookShelf.WISH
+    SyncedShelf.OWNED -> BookShelf.STACKED
+    SyncedShelf.READING -> BookShelf.READING
+    SyncedShelf.COMPLETED -> BookShelf.READ
+}
+
 @Serializable
 data class SyncedBook(
     @SerialName("bookmeterId") private val bookmeterIdValue: Double,
@@ -128,6 +135,9 @@ suspend fun ConvexClient.signOutOfSyncServer(refreshToken: String) {
 // Convex validates these as v.number(), and the client would send an Int as an int64.
 fun ConvexClient.subscribeToBook(bookId: Int): Flow<Result<SyncedBook?>> =
     subscribe("books:get", mapOf("bookmeterId" to bookId.toDouble()))
+
+fun ConvexClient.subscribeToBooks(bookIds: List<Int>): Flow<Result<List<SyncedBook>>> =
+    subscribe("books:byIds", mapOf("bookmeterIds" to bookIds.map { it.toDouble() }))
 
 fun ConvexClient.subscribeToRecentBooks(limit: Int): Flow<Result<List<SyncedBook>>> =
     subscribe("books:recent", mapOf("limit" to limit.toDouble()))

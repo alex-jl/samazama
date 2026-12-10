@@ -29,7 +29,8 @@ fun BookShelfScreen(
             books = viewModel.books.result,
             onBookClick = onBookClick,
             onPageChange = viewModel::goToPage,
-            onRetry = viewModel.books::load
+            onRetry = viewModel.books::load,
+            ownShelf = viewModel.ownShelf
         )
     }
 }
@@ -40,7 +41,8 @@ private fun BookShelfContent(
     onBookClick: (Book) -> Unit,
     onPageChange: (Int) -> Unit,
     onRetry: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    ownShelf: BookShelf? = null
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         when (books) {
@@ -51,7 +53,8 @@ private fun BookShelfContent(
                         results = it,
                         emptyMessage = stringResource(R.string.no_books_on_shelf),
                         onBookClick = onBookClick,
-                        onPageChange = onPageChange
+                        onPageChange = onPageChange,
+                        shelf = ownShelf
                     )
                 },
                 onFailure = {

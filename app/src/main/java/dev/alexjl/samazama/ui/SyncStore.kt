@@ -20,7 +20,9 @@ import dev.alexjl.samazama.api.recordPagesRead
 import dev.alexjl.samazama.api.saveShelf
 import dev.alexjl.samazama.api.startGoogleSignIn
 import dev.alexjl.samazama.api.subscribeToBook
+import dev.alexjl.samazama.api.subscribeToBooks
 import dev.alexjl.samazama.api.subscribeToRecentBooks
+import dev.alexjl.samazama.api.toBookShelf
 import dev.alexjl.samazama.api.toSyncedShelf
 import dev.alexjl.samazama.data.Book
 import dev.alexjl.samazama.data.BookShelf
@@ -66,6 +68,7 @@ interface ReadingSync {
     fun progress(bookId: Int): Flow<ReadingProgress?>
     suspend fun setPagesRead(bookId: Int, pagesRead: Int, totalPages: Int)
     suspend fun setShelf(bookId: Int, shelf: BookShelf?)
+    fun statuses(bookIds: List<Int>): Flow<Map<Int, ReadingStatus>>
 }
 
 private fun SyncedProgress.toReadingProgress() = ReadingProgress(unit, read, total)
@@ -168,6 +171,17 @@ object SyncStore : ReadingSync {
 
     override suspend fun setShelf(bookId: Int, shelf: BookShelf?) =
         client.saveShelf(bookId, shelf?.toSyncedShelf())
+
+    override fun statuses(bookIds: List<Int>): Flow<Map<Int, ReadingStatus>> =
+        client.subscribeToBooks(bookIds)
+            .onEach { result -> result.onFailure { Log.e(TAG, "Failed to load reading statuses: ${it.message}") } }
+            .filter { it.isSuccess }
+            .map { result ->
+                result.getOrThrow().associate { book ->
+                    book.bookmeterId to ReadingStatus(book.progress?.toReadingProgress(), book.shelf?.toBookShelf())
+                }
+            }
+            .catch { Log.e(TAG, "Reading status subscription failed: ${it.message}") }
 
     fun logIn(context: Context) {
         if (loggingIn) return

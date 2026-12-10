@@ -300,7 +300,7 @@ private fun ReadDatePickerDialog(onDismiss: () -> Unit, onConfirm: (LocalDate?) 
 
 private val SelectorOrder = listOf(BookShelf.WISH, BookShelf.STACKED, BookShelf.READING, BookShelf.READ)
 
-private fun BookShelf.icon(selected: Boolean): ImageVector = when (this) {
+internal fun BookShelf.icon(selected: Boolean): ImageVector = when (this) {
     BookShelf.READ -> if (selected) check_circle_filled else check_circle
     BookShelf.READING -> if (selected) auto_stories_filled else auto_stories
     BookShelf.STACKED -> if (selected) home_storage_filled else home_storage
