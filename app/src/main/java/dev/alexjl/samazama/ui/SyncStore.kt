@@ -9,22 +9,28 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
 import dev.alexjl.samazama.BuildConfig
+import dev.alexjl.samazama.api.BookProgress
 import dev.alexjl.samazama.api.SignInRedirect
 import dev.alexjl.samazama.api.SyncAuthProvider
 import dev.alexjl.samazama.api.SyncTokens
 import dev.alexjl.samazama.api.completeGoogleSignIn
+import dev.alexjl.samazama.api.fetchBook
 import dev.alexjl.samazama.api.savePagesRead
 import dev.alexjl.samazama.api.startGoogleSignIn
 import dev.alexjl.samazama.api.subscribeToBookProgress
+import dev.alexjl.samazama.api.subscribeToRecentBooks
+import dev.alexjl.samazama.data.Book
 import dev.alexjl.samazama.data.loadPendingSignInState
 import dev.alexjl.samazama.data.loadSyncTokens
 import dev.alexjl.samazama.data.savePendingSignInState
 import dev.alexjl.samazama.data.saveSyncTokens
 import dev.convex.android.ConvexClient
 import dev.convex.android.ConvexClientWithAuth
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -33,7 +39,20 @@ import kotlinx.coroutines.launch
 data class ReadingProgress(
     val pagesRead: Int,
     val charactersRead: Int = 0,
-    val totalCharacters: Int = 0
+    val totalCharacters: Int = 0,
+    val totalPages: Int = 0
+) {
+    val fraction: Float
+        get() = when {
+            totalPages > 0 -> pagesRead.toFloat() / totalPages
+            totalCharacters > 0 -> charactersRead.toFloat() / totalCharacters
+            else -> 0f
+        }.coerceIn(0f, 1f)
+}
+
+data class BookWithProgress(
+    val book: Book,
+    val progress: ReadingProgress? = null
 )
 
 interface ReadingSync {
@@ -41,6 +60,9 @@ interface ReadingSync {
     fun progress(bookId: Int): Flow<ReadingProgress?>
     suspend fun setPagesRead(bookId: Int, pagesRead: Int, totalPages: Int)
 }
+
+private fun BookProgress.toReadingProgress() =
+    ReadingProgress(pagesRead, charactersRead, totalCharacters, totalPages)
 
 object SyncStore : ReadingSync {
     private const val TAG = "SyncStore"
@@ -66,6 +88,11 @@ object SyncStore : ReadingSync {
         private set
     var logInFailed by mutableStateOf(false)
         private set
+    var lastReadBook by mutableStateOf<Result<BookWithProgress?>?>(Result.success(null))
+        private set
+
+    private var lastReadBookJob: Job? = null
+    private val bookCache = mutableMapOf<Int, Book>()
 
     fun load(context: Context) {
         if (tokens != null) return
@@ -83,19 +110,50 @@ object SyncStore : ReadingSync {
     }
 
     private fun resumeSession() {
+        lastReadBook = null
         scope.launch {
-            client.loginFromCache().onFailure { Log.e(TAG, "Failed to resume the session: ${it.message}") }
+            client.loginFromCache()
+                .onSuccess { watchLastReadBook() }
+                .onFailure {
+                    Log.e(TAG, "Failed to resume the session: ${it.message}")
+                    lastReadBook = Result.failure(it)
+                }
         }
     }
+
+    private fun watchLastReadBook() {
+        lastReadBookJob?.cancel()
+        lastReadBookJob = scope.launch {
+            client.subscribeToRecentBooks(limit = 1)
+                .catch {
+                    Log.e(TAG, "Last read book subscription failed: ${it.message}")
+                    emit(Result.failure(it))
+                }
+                .collectLatest { result ->
+                    lastReadBook = result
+                        .onFailure { Log.e(TAG, "Failed to load the last read book: ${it.message}") }
+                        .map { recent ->
+                            recent.firstOrNull()?.let { latest ->
+                                cachedBook(latest.bookmeterId)
+                                    ?.let { BookWithProgress(it, latest.progress.toReadingProgress()) }
+                            }
+                        }
+                }
+        }
+    }
+
+    private suspend fun cachedBook(bookId: Int): Book? =
+        bookCache[bookId]
+            ?: loadResult(TAG, "Failed to load book $bookId") { fetchBook(bookId) }
+                .getOrNull()
+                ?.also { bookCache[bookId] = it }
 
     override fun progress(bookId: Int): Flow<ReadingProgress?> =
         client.subscribeToBookProgress(bookId)
             .onEach { result -> result.onFailure { Log.e(TAG, "Failed to load reading progress: ${it.message}") } }
             .filter { it.isSuccess }
             .map { result ->
-                result.getOrNull()?.let {
-                    ReadingProgress(it.pagesRead, it.charactersRead, it.totalCharacters)
-                }
+                result.getOrNull()?.toReadingProgress()
             }
             .catch { Log.e(TAG, "Reading progress subscription failed: ${it.message}") }
 
@@ -150,6 +208,8 @@ object SyncStore : ReadingSync {
         if (tokens == null) return
         val appContext = context.applicationContext
         loggedIn = false
+        lastReadBookJob?.cancel()
+        lastReadBook = Result.success(null)
         scope.launch { client.logout(appContext) }
     }
 }

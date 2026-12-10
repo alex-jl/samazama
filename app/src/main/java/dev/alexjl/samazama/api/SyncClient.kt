@@ -69,11 +69,26 @@ internal data class RefreshResult(val kind: String, val tokens: TokenBundle? = n
 data class BookProgress(
     @SerialName("pagesRead") private val pagesReadValue: Double,
     @SerialName("charactersRead") private val charactersReadValue: Double = 0.0,
-    @SerialName("totalCharacters") private val totalCharactersValue: Double = 0.0
+    @SerialName("totalCharacters") private val totalCharactersValue: Double = 0.0,
+    @SerialName("totalPages") private val totalPagesValue: Double = 0.0
 ) {
     val pagesRead: Int get() = pagesReadValue.toInt()
     val charactersRead: Int get() = charactersReadValue.toInt()
     val totalCharacters: Int get() = totalCharactersValue.toInt()
+    val totalPages: Int get() = totalPagesValue.toInt()
+}
+
+@Serializable
+data class RecentBook(
+    @SerialName("bookmeterId") private val bookmeterIdValue: Double,
+    @SerialName("pagesRead") private val pagesReadValue: Double,
+    @SerialName("charactersRead") private val charactersReadValue: Double = 0.0,
+    @SerialName("totalCharacters") private val totalCharactersValue: Double = 0.0,
+    @SerialName("totalPages") private val totalPagesValue: Double = 0.0
+) {
+    val bookmeterId: Int get() = bookmeterIdValue.toInt()
+    val progress: BookProgress
+        get() = BookProgress(pagesReadValue, charactersReadValue, totalCharactersValue, totalPagesValue)
 }
 
 suspend fun ConvexClient.startGoogleSignIn(): GoogleSignIn =
@@ -96,6 +111,9 @@ suspend fun ConvexClient.signOutOfSyncServer(refreshToken: String) {
 // Convex validates these as v.number(), and the client would send an Int as an int64.
 fun ConvexClient.subscribeToBookProgress(bookId: Int): Flow<Result<BookProgress?>> =
     subscribe("books:get", mapOf("bookmeterId" to bookId.toDouble()))
+
+fun ConvexClient.subscribeToRecentBooks(limit: Int): Flow<Result<List<RecentBook>>> =
+    subscribe("books:recent", mapOf("limit" to limit.toDouble()))
 
 suspend fun ConvexClient.savePagesRead(bookId: Int, pagesRead: Int, totalPages: Int) {
     mutation<Double>(

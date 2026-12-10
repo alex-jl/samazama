@@ -216,6 +216,42 @@ export const feed = query({
   },
 });
 
+const RECENT_UPDATES_SCANNED = 500;
+
+export const recent = query({
+  args: { limit: v.number() },
+  handler: async (ctx, { limit }) => {
+    const userId = await requireUserId(ctx);
+    const updates = await ctx.db
+      .query("readingUpdates")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .order("desc")
+      .take(RECENT_UPDATES_SCANNED);
+    const seen = new Set<Id<"books">>();
+    const books = [];
+    for (const update of updates) {
+      if (books.length >= limit) break;
+      if (seen.has(update.bookId)) continue;
+      seen.add(update.bookId);
+      const book = await ctx.db.get(update.bookId);
+      if (book === null) continue;
+      const finished =
+        (book.totalPages > 0 && book.pagesRead >= book.totalPages) ||
+        (book.totalCharacters > 0 && book.charactersRead >= book.totalCharacters);
+      if (finished) continue;
+      books.push({
+        bookmeterId: book.bookmeterId,
+        pagesRead: book.pagesRead,
+        totalPages: book.totalPages,
+        charactersRead: book.charactersRead,
+        totalCharacters: book.totalCharacters,
+        lastReadAt: update._creationTime,
+      });
+    }
+    return books;
+  },
+});
+
 export const bookFeed = query({
   args: { bookmeterId: v.number(), paginationOpts: paginationOptsValidator },
   handler: async (ctx, { bookmeterId, paginationOpts }) => {

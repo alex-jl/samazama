@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -22,10 +23,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -46,8 +49,10 @@ import dev.alexjl.samazama.R
 import dev.alexjl.samazama.api.DEFAULT_PROFILE_IMAGE_URL
 import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.UserProfile
+import dev.alexjl.samazama.data.sampleBooks
 import dev.alexjl.samazama.data.sampleUserProfile
 import dev.alexjl.samazama.ui.icons.search
+import kotlin.math.roundToInt
 
 private val ProfilePictureSize = 72.dp
 
@@ -63,6 +68,10 @@ fun HomeScreen(
     onRetryProfile: () -> Unit,
     onSearchClick: () -> Unit,
     modifier: Modifier = Modifier,
+    latestReadBook: Result<BookWithProgress?>? = Result.success(null),
+    lastReadBook: Result<BookWithProgress?>? = Result.success(null),
+    wishPick: Result<BookWithProgress?>? = Result.success(null),
+    onBookClick: (Int) -> Unit = {},
     refreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null
 ) = AppScreen(
@@ -107,6 +116,98 @@ fun HomeScreen(
                 onAction = onLogInClick
             )
         }
+        val slots = listOf(latestReadBook, lastReadBook, wishPick)
+        if (slots.any { it == null || it.getOrNull() != null }) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                slots.forEach { slot ->
+                    if (slot == null) {
+                        HomeBookSkeleton(modifier = Modifier.weight(1f))
+                    } else {
+                        val entry = slot.getOrNull()
+                        HomeBookColumn(
+                            entry = entry,
+                            onClick = { entry?.let { onBookClick(it.book.id) } },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeBookSkeleton(modifier: Modifier = Modifier) {
+    val alpha by rememberInfiniteTransition(label = "skeleton").animateFloat(
+        initialValue = 1f,
+        targetValue = 0.5f,
+        animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse),
+        label = "skeletonAlpha"
+    )
+    val loadingLabel = stringResource(R.string.loading_book)
+    Column(
+        modifier = modifier
+            .graphicsLayer { this.alpha = alpha }
+            .clearAndSetSemantics {
+                contentDescription = loadingLabel
+                progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+            }
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .clip(RoundedCornerShape(4.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+        )
+        LinearProgressIndicator(
+            progress = { 0f },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp),
+            drawStopIndicator = {}
+        )
+    }
+}
+
+@Composable
+private fun HomeBookColumn(
+    entry: BookWithProgress?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(4.dp))
+            .clickable(
+                enabled = entry != null,
+                onClickLabel = stringResource(R.string.view_book),
+                onClick = onClick
+            )
+    ) {
+        AsyncImage(
+            model = entry?.book?.imageUrl,
+            contentDescription = entry?.book?.title,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(2f / 3f)
+                .clip(RoundedCornerShape(4.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentScale = ContentScale.Crop
+        )
+        val fraction = entry?.progress?.fraction ?: 0f
+        val description = stringResource(R.string.percent_read, (fraction * 100).roundToInt())
+        LinearProgressIndicator(
+            progress = { fraction },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp)
+                .clearAndSetSemantics { contentDescription = description },
+            drawStopIndicator = {}
+        )
     }
 }
 
@@ -242,7 +343,7 @@ internal fun SectionHeader(title: String, modifier: Modifier = Modifier) {
     )
 }
 
-@Preview(showBackground = true, widthDp = 320, heightDp = 480)
+@Preview(showBackground = true, widthDp = 320, heightDp = 640)
 @Composable
 private fun HomeScreenPreview() {
     BookPreviewTheme {
@@ -252,7 +353,10 @@ private fun HomeScreenPreview() {
             onShelfClick = {},
             onLogInClick = {},
             onRetryProfile = {},
-            onSearchClick = {}
+            onSearchClick = {},
+            latestReadBook = Result.success(BookWithProgress(sampleBooks[0], ReadingProgress(320, totalPages = 320))),
+            lastReadBook = Result.success(BookWithProgress(sampleBooks[1], ReadingProgress(130, totalPages = 320))),
+            wishPick = null
         )
     }
 }

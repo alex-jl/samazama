@@ -1,5 +1,6 @@
 package dev.alexjl.samazama.api
 
+import dev.alexjl.samazama.data.Book
 import dev.alexjl.samazama.data.BookDetails
 import dev.alexjl.samazama.data.BookEdition
 import dev.alexjl.samazama.data.BookReview
@@ -49,6 +50,13 @@ suspend fun fetchBookDetails(id: Int): BookDetails = coroutineScope {
     }
     parseBookDetails(id, html, reviews.await(), stores.await(), shelves)
         ?: throw IOException("GET $url returned a page without book details")
+}
+
+suspend fun fetchBook(id: Int): Book {
+    val url = bookUrl(id)
+    val details = parseBookDetails(id, fetchBookmeterPage(url))
+        ?: throw IOException("GET $url returned a page without book details")
+    return Book(id = id, title = details.title, author = details.author, imageUrl = details.imageUrl)
 }
 
 suspend fun fetchBookStores(id: Int): List<BookStore> {

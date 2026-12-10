@@ -48,6 +48,17 @@ class SyncClientTest {
     }
 
     @Test
+    fun `reads the recently read books`() {
+        val books = json.decodeFromString<List<RecentBook>>(
+            """[{"bookmeterId":4965689,"pagesRead":120,"totalPages":372,"charactersRead":0,"totalCharacters":0,"lastReadAt":1.7e12}]"""
+        )
+
+        assertEquals(4965689, books.single().bookmeterId)
+        assertEquals(120, books.single().progress.pagesRead)
+        assertEquals(372, books.single().progress.totalPages)
+    }
+
+    @Test
     fun `reads the characters read from a tracked book`() {
         val progress = json.decodeFromString<BookProgress>(
             """{"_id":"k1","_creationTime":1.7e12,"bookmeterId":4965689,"pagesRead":120,"totalPages":372,"charactersRead":5000,"totalCharacters":180000}"""

@@ -1,6 +1,5 @@
 package dev.alexjl.samazama.ui
 
-import android.content.Intent
 import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,7 +37,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -188,14 +186,8 @@ private data class BookAction(val label: String, val icon: ImageVector, val onCl
 
 @Composable
 private fun BookActions(details: BookDetails, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
-    val hoshiIntent = remember(details.id) {
-        Intent(Intent.ACTION_VIEW, "hoshi://bookmeter/books/${details.id}".toUri())
-    }
-    val hoshiInstalled = remember(hoshiIntent) {
-        hoshiIntent.resolveActivity(context.packageManager) != null
-    }
+    val openInHoshi = rememberOpenInHoshi(details.id)
     fun storeAction(label: String, icon: ImageVector, host: String): BookAction {
         val store = details.stores.firstOrNull { storeHost(it.url)?.endsWith(host) == true }
         return BookAction(label, icon, store?.let { { uriHandler.openUri(it.url) } })
@@ -204,7 +196,7 @@ private fun BookActions(details: BookDetails, modifier: Modifier = Modifier) {
         BookAction(
             stringResource(R.string.hoshi),
             kid_star,
-            if (hoshiInstalled) ({ context.startActivity(hoshiIntent) }) else null
+            openInHoshi
         ),
         BookAction(
             stringResource(R.string.sample),

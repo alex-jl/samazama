@@ -58,6 +58,7 @@ import dev.alexjl.samazama.ui.BookShelfScreen
 import dev.alexjl.samazama.ui.BookShelfViewModel
 import dev.alexjl.samazama.ui.HomeRoute
 import dev.alexjl.samazama.ui.HomeScreen
+import dev.alexjl.samazama.ui.HomeViewModel
 import dev.alexjl.samazama.ui.LoginRoute
 import dev.alexjl.samazama.ui.LoginScreen
 import dev.alexjl.samazama.ui.NavTab
@@ -195,6 +196,7 @@ fun MyApp(
             exitTransition = { fadeOut(tween(TRANSITION_MILLIS)) }
         ) {
             composable<HomeRoute> {
+                val homeViewModel = viewModel { HomeViewModel() }
                 HomeScreen(
                     loggedIn = SessionStore.loggedIn,
                     profile = SessionStore.profile,
@@ -206,7 +208,11 @@ fun MyApp(
                     onSearchClick = {
                         focusSearch = true
                         openTab(SearchRoute)
-                    }
+                    },
+                    latestReadBook = homeViewModel.latestReadBook,
+                    lastReadBook = SyncStore.lastReadBook,
+                    wishPick = homeViewModel.wishPick,
+                    onBookClick = openBook
                 )
             }
             composable<RankingsRoute> {
