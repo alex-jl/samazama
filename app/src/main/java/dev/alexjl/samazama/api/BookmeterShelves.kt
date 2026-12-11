@@ -146,7 +146,8 @@ fun parseShelfPage(html: String): BookPage {
         books = books,
         page = page,
         pageCount = if (totalCount == 0) 0 else maxOf(page, lastLinkedPage ?: 1),
-        totalCount = totalCount
+        totalCount = totalCount,
+        ownerName = document.selectFirst(".userdata-side__name")?.text()?.ifBlank { null }
     )
 }
 

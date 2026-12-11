@@ -16,8 +16,8 @@ class BookShelfViewModel(
     private val session: Session = SessionStore,
     fetch: suspend (userId: Int, shelf: BookShelf, page: Int) -> BookPage = ::fetchShelf
 ) : ViewModel() {
-    val ownShelf: BookShelf?
-        get() = shelf.takeIf { userId == session.profile?.id }
+    val isOwnShelf: Boolean
+        get() = userId == session.profile?.id
 
     val more = MoreLoader<Book, BookPage>(viewModelScope, TAG, "Failed to load shelf", key = { it.id }) { last ->
         fetch(userId, shelf, last.page + 1)

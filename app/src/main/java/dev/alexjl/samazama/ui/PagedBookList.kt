@@ -24,7 +24,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.alexjl.samazama.R
 import dev.alexjl.samazama.data.Book
-import dev.alexjl.samazama.data.BookShelf
 
 @Composable
 internal fun PagedBookList(
@@ -34,7 +33,7 @@ internal fun PagedBookList(
     onBookClick: (Book) -> Unit,
     onLoadMore: () -> Unit,
     modifier: Modifier = Modifier,
-    shelf: BookShelf? = null
+    showShelfBadges: Boolean = true
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         if (books.items.isEmpty()) {
@@ -58,7 +57,7 @@ internal fun PagedBookList(
                 books = books.items,
                 onBookClick = onBookClick,
                 modifier = Modifier.weight(1f),
-                shelf = shelf,
+                showShelfBadges = showShelfBadges,
                 footer = {
                     item {
                         BookListFooter(books = books, totalCount = totalCount, onLoadMore = onLoadMore)

@@ -31,6 +31,10 @@
     <string name="in_progress_books">In Progress</string>
     <string name="owned_books">Owned Books</string>
     <string name="want_to_read_books">Want to Read</string>
+    <string name="my_completed_books">My Completed Books</string>
+    <string name="my_in_progress_books">My Books in Progress</string>
+    <string name="my_owned_books">My Owned Books</string>
+    <string name="my_want_to_read_books">My Want to Read</string>
     <string name="discover">Discover</string>
     <string name="about_unofficial">%1$s is an unofficial client for Bookmeter (読書メーター). It is not affiliated with or endorsed by Bookmeter.</string>
     <string name="visit_bookmeter">Visit bookmeter.com</string>

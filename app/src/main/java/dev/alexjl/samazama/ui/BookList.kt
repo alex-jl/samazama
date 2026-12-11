@@ -17,7 +17,6 @@ import coil3.compose.AsyncImagePreviewHandler
 import coil3.compose.LocalAsyncImagePreviewHandler
 import dev.alexjl.samazama.R
 import dev.alexjl.samazama.data.Book
-import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.sampleBooks
 import dev.alexjl.samazama.ui.theme.SamazamaTheme
 
@@ -27,24 +26,23 @@ fun BookList(
     onBookClick: (Book) -> Unit,
     modifier: Modifier = Modifier,
     numbered: Boolean = false,
-    shelf: BookShelf? = null,
+    showShelfBadges: Boolean = true,
     footer: LazyListScope.() -> Unit = {}
 ) {
-    val statuses = rememberReadingStatuses(remember(books) { books.map { it.id } })
+    val bookIds = remember(books, showShelfBadges) { if (showShelfBadges) books.map { it.id } else emptyList() }
+    val statuses = rememberReadingStatuses(bookIds)
     LazyColumn(modifier = modifier) {
         itemsIndexed(items = books) { i, book ->
             BookListEntry(
                 book = book,
                 onClick = { onBookClick(book) },
                 displayIndex = if (numbered) i + 1 else null,
-                status = statuses?.invoke(book.id)?.withShelf(shelf)
+                status = if (showShelfBadges) statuses?.invoke(book.id) else null
             )
         }
         footer()
     }
 }
-
-private fun ReadingStatus.withShelf(shelf: BookShelf?) = if (shelf != null) copy(shelf = shelf) else this
 
 @OptIn(ExperimentalCoilApi::class)
 @Composable

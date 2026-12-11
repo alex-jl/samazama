@@ -62,6 +62,15 @@ class BookmeterShelvesTest {
     }
 
     @Test
+    fun `reads the name of the shelf's owner`() {
+        val page = parseShelfPage(
+            "<div class=\"userdata-side__name\">赤星琢哉</div>" +
+                    "<figure class=\"userdata-side__avatar\"><img alt=\"赤星琢哉\" /></figure>"
+        )
+        assertEquals("赤星琢哉", page.ownerName)
+    }
+
+    @Test
     fun `finds no books or pages on an empty shelf`() {
         assertEquals(
             BookPage(books = emptyList(), page = 1, pageCount = 0, totalCount = 0),

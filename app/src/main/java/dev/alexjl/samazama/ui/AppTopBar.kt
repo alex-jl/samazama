@@ -29,6 +29,7 @@ import dev.alexjl.samazama.ui.theme.SerifFontFamily
 fun AppTopBar(
     title: String,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
     titleContent: (@Composable () -> Unit)? = null,
     centerTitle: (@Composable () -> Unit)? = null,
@@ -49,13 +50,24 @@ fun AppTopBar(
         } else {
             CenterAlignedTopAppBar(
                 title = centerTitle ?: {
-                    Text(
-                        text = title,
-                        fontFamily = SerifFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        overflow = TextOverflow.Ellipsis,
-                        maxLines = 1
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = title,
+                            fontFamily = SerifFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            overflow = TextOverflow.Ellipsis,
+                            maxLines = 1
+                        )
+                        if (subtitle != null) {
+                            Text(
+                                text = subtitle,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall,
+                                overflow = TextOverflow.Ellipsis,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 },
                 actions = actions,
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -73,6 +85,7 @@ fun AppTopBar(
 internal fun AppScreen(
     title: String,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
     topBarActions: @Composable RowScope.() -> Unit = {},
     topBarContent: (@Composable () -> Unit)? = null,
     topBarTitle: (@Composable () -> Unit)? = null,
@@ -84,6 +97,7 @@ internal fun AppScreen(
     Column(modifier = modifier.fillMaxSize()) {
         AppTopBar(
             title = title,
+            subtitle = subtitle,
             actions = topBarActions,
             titleContent = topBarContent,
             centerTitle = topBarTitle,

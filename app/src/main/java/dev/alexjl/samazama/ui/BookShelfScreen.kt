@@ -19,8 +19,10 @@ fun BookShelfScreen(
     onBookClick: (Book) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val ownShelf = viewModel.isOwnShelf
     AppScreen(
-        title = stringResource(viewModel.shelf.titleRes),
+        title = stringResource(if (ownShelf) viewModel.shelf.ownTitleRes else viewModel.shelf.titleRes),
+        subtitle = if (ownShelf) null else viewModel.books.result?.getOrNull()?.ownerName,
         modifier = modifier,
         refreshing = viewModel.books.refreshing,
         onRefresh = viewModel.books::refresh
@@ -31,7 +33,7 @@ fun BookShelfScreen(
             onBookClick = onBookClick,
             onLoadMore = viewModel.more::loadMore,
             onRetry = viewModel.books::load,
-            ownShelf = viewModel.ownShelf
+            showShelfBadges = !viewModel.isOwnShelf
         )
     }
 }
@@ -44,7 +46,7 @@ private fun BookShelfContent(
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
-    ownShelf: BookShelf? = null
+    showShelfBadges: Boolean = true
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         when (books) {
@@ -57,7 +59,7 @@ private fun BookShelfContent(
                         emptyMessage = stringResource(R.string.no_books_on_shelf),
                         onBookClick = onBookClick,
                         onLoadMore = onLoadMore,
-                        shelf = ownShelf
+                        showShelfBadges = showShelfBadges
                     )
                 },
                 onFailure = {
@@ -85,6 +87,14 @@ private val BookShelf.titleRes: Int
         BookShelf.READING -> R.string.in_progress_books
         BookShelf.STACKED -> R.string.owned_books
         BookShelf.WISH -> R.string.want_to_read_books
+    }
+
+private val BookShelf.ownTitleRes: Int
+    @StringRes get() = when (this) {
+        BookShelf.READ -> R.string.my_completed_books
+        BookShelf.READING -> R.string.my_in_progress_books
+        BookShelf.STACKED -> R.string.my_owned_books
+        BookShelf.WISH -> R.string.my_want_to_read_books
     }
 
 @Preview(showBackground = true, widthDp = 320, heightDp = 480)
