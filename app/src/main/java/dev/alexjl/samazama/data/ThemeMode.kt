@@ -9,7 +9,7 @@ enum class ThemeMode {
     DARK,
 }
 
-private const val SETTINGS_PREFS = "settings"
+internal const val SETTINGS_PREFS = "settings"
 private const val THEME_MODE_KEY = "theme_mode"
 
 fun loadThemeMode(context: Context): ThemeMode {

@@ -82,31 +82,12 @@ fun BookListEntry(
                 .padding(horizontal = EdgePadding, vertical = 8.dp)
                 .height(IntrinsicSize.Min)
         ) {
-            Box(modifier = Modifier.size(width = CoverWidth, height = CoverHeight)) {
-                AsyncImage(
-                    model = book.imageUrl,
-                    contentDescription = "Cover image for " + book.title,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                    contentScale = ContentScale.Crop
-                )
-                ShelfBadge(
-                    shelf = status?.takeUnless { it.loading }?.shelf,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(4.dp)
-                )
-                if (displayIndex != null) {
-                    RankBadge(
-                        rank = displayIndex,
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .offset(x = -RankBadgeOverhang, y = -RankBadgeOverhang)
-                    )
-                }
-            }
+            BookCover(
+                book = book,
+                modifier = Modifier.size(width = CoverWidth, height = CoverHeight),
+                displayIndex = displayIndex,
+                status = status
+            )
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -140,6 +121,40 @@ fun BookListEntry(
                     .padding(start = 8.dp)
                     .align(Alignment.CenterVertically),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+internal fun BookCover(
+    book: Book,
+    modifier: Modifier = Modifier,
+    displayIndex: Int? = null,
+    status: ReadingStatus? = null
+) {
+    Box(modifier = modifier) {
+        AsyncImage(
+            model = book.imageUrl,
+            contentDescription = "Cover image for " + book.title,
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(4.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentScale = ContentScale.Crop
+        )
+        ShelfBadge(
+            shelf = status?.takeUnless { it.loading }?.shelf,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(4.dp)
+        )
+        if (displayIndex != null) {
+            RankBadge(
+                rank = displayIndex,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .offset(x = -RankBadgeOverhang, y = -RankBadgeOverhang)
             )
         }
     }

@@ -44,6 +44,8 @@ import dev.alexjl.samazama.ui.icons.search
 fun SearchScreen(
     viewModel: SearchViewModel,
     onBookClick: (Book) -> Unit,
+    grid: Boolean,
+    onToggleGrid: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -51,6 +53,9 @@ fun SearchScreen(
     AppScreen(
         title = "",
         modifier = modifier,
+        topBarActions = {
+            BookGridToggle(grid = grid, onToggle = onToggleGrid, modifier = Modifier.padding(end = 4.dp))
+        },
         refreshing = viewModel.results.refreshing,
         onRefresh = if (viewModel.keyword != null) viewModel.results::refresh else null,
         topBarContent = {
@@ -73,7 +78,8 @@ fun SearchScreen(
             books = viewModel.books.state,
             onBookClick = onBookClick,
             onLoadMore = viewModel.books::loadMore,
-            onRetry = viewModel.results::load
+            onRetry = viewModel.results::load,
+            grid = grid
         )
     }
 }
@@ -100,7 +106,7 @@ fun SearchField(
         onValueChange = onQueryChange,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
+            .padding(start = 16.dp, end = 4.dp)
             .height(48.dp),
         textStyle = MaterialTheme.typography.bodyLarge.copy(
             color = MaterialTheme.colorScheme.onSurface
@@ -172,7 +178,8 @@ private fun SearchContent(
     onBookClick: (Book) -> Unit,
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    grid: Boolean = false
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         when {
@@ -185,7 +192,8 @@ private fun SearchContent(
                         totalCount = it.totalCount,
                         emptyMessage = stringResource(R.string.no_results),
                         onBookClick = onBookClick,
-                        onLoadMore = onLoadMore
+                        onLoadMore = onLoadMore,
+                        grid = grid
                     )
                 },
                 onFailure = {

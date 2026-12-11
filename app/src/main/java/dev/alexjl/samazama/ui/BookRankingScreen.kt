@@ -65,6 +65,8 @@ import dev.alexjl.samazama.ui.icons.manga
 fun BookRankingScreen(
     viewModel: BookRankingViewModel,
     onBookClick: (Book) -> Unit,
+    grid: Boolean,
+    onToggleGrid: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val formats = BookFormat.entries
@@ -79,6 +81,7 @@ fun BookRankingScreen(
     AppScreen(
         title = stringResource(R.string.book_rankings),
         modifier = modifier,
+        topBarActions = { BookGridToggle(grid = grid, onToggle = onToggleGrid) },
         refreshing = viewModel.rankings.refreshing,
         onRefresh = viewModel.rankings::refresh,
         topBarTitle = {
@@ -103,7 +106,8 @@ fun BookRankingScreen(
             BookRankingContent(
                 rankings = rankings.result,
                 onBookClick = onBookClick,
-                onRetry = rankings::load
+                onRetry = rankings::load,
+                grid = grid
             )
         }
     }
@@ -114,14 +118,15 @@ private fun BookRankingContent(
     rankings: Result<List<Book>>?,
     onBookClick: (Book) -> Unit,
     onRetry: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    grid: Boolean = false
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         when (rankings) {
             null -> LoadingScreen(stringResource(R.string.loading_rankings))
             else -> rankings.fold(
                 onSuccess = { books ->
-                    BookList(books = books, onBookClick = onBookClick, numbered = true)
+                    BookList(books = books, onBookClick = onBookClick, numbered = true, grid = grid)
                 },
                 onFailure = {
                     ErrorScreen(

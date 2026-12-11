@@ -42,7 +42,9 @@ import androidx.navigation.toRoute
 import dev.alexjl.samazama.api.parseSignInRedirect
 import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.ThemeMode
+import dev.alexjl.samazama.data.loadBookGrid
 import dev.alexjl.samazama.data.loadThemeMode
+import dev.alexjl.samazama.data.saveBookGrid
 import dev.alexjl.samazama.data.saveThemeMode
 import dev.alexjl.samazama.ui.AppNavigationBar
 import dev.alexjl.samazama.ui.AuthorDetailsScreen
@@ -157,6 +159,11 @@ fun MyApp(
             launchSingleTop = true
         }
     }
+    var bookGrid by remember { mutableStateOf(loadBookGrid(context)) }
+    val toggleBookGrid = {
+        bookGrid = !bookGrid
+        saveBookGrid(context, bookGrid)
+    }
     val openBook = { id: Int -> navController.navigate(BookRoute(id)) }
     val openAuthor = { name: String -> navController.navigate(AuthorRoute(name)) }
     val openShelf = { userId: Int, shelf: BookShelf ->
@@ -215,7 +222,9 @@ fun MyApp(
                     viewModel = viewModel(viewModelStoreOwner = checkNotNull(appScope)) {
                         BookRankingViewModel(createSavedStateHandle())
                     },
-                    onBookClick = { openBook(it.id) }
+                    onBookClick = { openBook(it.id) },
+                    grid = bookGrid,
+                    onToggleGrid = toggleBookGrid
                 )
             }
             composable<BookShelfRoute> { entry ->
@@ -224,7 +233,9 @@ fun MyApp(
                     viewModel = viewModel {
                         BookShelfViewModel(route.userId, route.shelf)
                     },
-                    onBookClick = { openBook(it.id) }
+                    onBookClick = { openBook(it.id) },
+                    grid = bookGrid,
+                    onToggleGrid = toggleBookGrid
                 )
             }
             composable<LoginRoute> {
@@ -240,7 +251,9 @@ fun MyApp(
                     viewModel = viewModel(viewModelStoreOwner = checkNotNull(appScope)) {
                         SearchViewModel(createSavedStateHandle())
                     },
-                    onBookClick = { openBook(it.id) }
+                    onBookClick = { openBook(it.id) },
+                    grid = bookGrid,
+                    onToggleGrid = toggleBookGrid
                 )
             }
             composable<SettingsRoute> {

@@ -17,6 +17,8 @@ import dev.alexjl.samazama.data.sampleBooks
 fun BookShelfScreen(
     viewModel: BookShelfViewModel,
     onBookClick: (Book) -> Unit,
+    grid: Boolean,
+    onToggleGrid: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val ownShelf = viewModel.isOwnShelf
@@ -24,6 +26,7 @@ fun BookShelfScreen(
         title = stringResource(if (ownShelf) viewModel.shelf.ownTitleRes else viewModel.shelf.titleRes),
         subtitle = if (ownShelf) null else viewModel.books.result?.getOrNull()?.ownerName,
         modifier = modifier,
+        topBarActions = { BookGridToggle(grid = grid, onToggle = onToggleGrid) },
         refreshing = viewModel.books.refreshing,
         onRefresh = viewModel.books::refresh
     ) {
@@ -33,7 +36,8 @@ fun BookShelfScreen(
             onBookClick = onBookClick,
             onLoadMore = viewModel.more::loadMore,
             onRetry = viewModel.books::load,
-            showShelfBadges = !viewModel.isOwnShelf
+            showShelfBadges = !viewModel.isOwnShelf,
+            grid = grid
         )
     }
 }
@@ -46,7 +50,8 @@ private fun BookShelfContent(
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
-    showShelfBadges: Boolean = true
+    showShelfBadges: Boolean = true,
+    grid: Boolean = false
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         when (books) {
@@ -59,7 +64,8 @@ private fun BookShelfContent(
                         emptyMessage = stringResource(R.string.no_books_on_shelf),
                         onBookClick = onBookClick,
                         onLoadMore = onLoadMore,
-                        showShelfBadges = showShelfBadges
+                        showShelfBadges = showShelfBadges,
+                        grid = grid
                     )
                 },
                 onFailure = {
