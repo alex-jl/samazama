@@ -113,38 +113,24 @@ fun BookListEntry(
                     .fillMaxHeight()
                     .padding(start = CoverTextGap)
             ) {
-                val suffixStart = IMPRINT_SUFFIX.find(book.title)?.range?.first
                 Text(
-                    text = if (suffixStart != null) book.title.substring(0, suffixStart) else book.title,
+                    text = book.title.replace(IMPRINT_SUFFIX, ""),
                     fontFamily = SerifFontFamily,
                     style = MaterialTheme.typography.titleMedium,
                     overflow = TextOverflow.Ellipsis,
                     maxLines = 2
                 )
-                if (suffixStart != null) {
-                    Text(
-                        text = book.title.substring(suffixStart).trim(),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
-                        overflow = TextOverflow.Ellipsis,
-                        maxLines = 1
-                    )
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                Row(
+                Text(
+                    text = book.author.split(",").map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" · "),
                     modifier = Modifier.padding(top = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = book.author,
-                        modifier = Modifier.weight(1f, fill = false),
-                        style = MaterialTheme.typography.bodyMedium,
-                        overflow = TextOverflow.Ellipsis,
-                        maxLines = 1
-                    )
-                    if (book.registrationCount != null) {
-                        RegistrationCount(count = book.registrationCount)
-                    }
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 1
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                if (book.registrationCount != null) {
+                    RegistrationCount(count = book.registrationCount)
                 }
             }
             Icon(
@@ -198,12 +184,6 @@ private fun RegistrationCount(count: Int, modifier: Modifier = Modifier) {
         modifier = modifier.clearAndSetSemantics { contentDescription = description },
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = "·",
-            modifier = Modifier.padding(horizontal = 6.dp),
-            color = color,
-            style = style
-        )
         Icon(
             imageVector = bookmarks,
             contentDescription = null,
