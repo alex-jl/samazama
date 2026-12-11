@@ -232,7 +232,7 @@ class BookDetailsViewModelTest {
 
     @Test
     fun `shelf moves and removals are synced`() {
-        val sync = FakeReadingSync()
+        val sync = FakeReadingSync(storedShelves = mapOf(sampleBookDetails.id to BookShelf.READ))
         val viewModel = BookDetailsViewModel(
             bookId = sampleBookDetails.id,
             session = FakeSession(),
@@ -250,6 +250,56 @@ class BookDetailsViewModelTest {
             listOf(BookShelf.READING, BookShelf.READ, null).map { sampleBookDetails.id to it },
             sync.shelved
         )
+    }
+
+    @Test
+    fun `syncs the shelf seen on Bookmeter when it differs from the synced one`() {
+        val sync = FakeReadingSync(storedShelves = mapOf(sampleBookDetails.id to BookShelf.READING))
+
+        BookDetailsViewModel(
+            bookId = sampleBookDetails.id,
+            session = FakeSession(),
+            sync = sync,
+            fetchDetails = { sampleBookDetails }
+        )
+
+        assertEquals(listOf(sampleBookDetails.id to BookShelf.READ), sync.shelved)
+        assertEquals(listOf(4965693, 550290), sync.aliases[sampleBookDetails.id])
+    }
+
+    @Test
+    fun `syncs a removal seen on Bookmeter`() {
+        val sync = FakeReadingSync(storedShelves = mapOf(sampleBookDetails.id to BookShelf.READING))
+
+        BookDetailsViewModel(
+            bookId = sampleBookDetails.id,
+            session = FakeSession(),
+            sync = sync,
+            fetchDetails = { sampleBookDetails.copy(shelves = emptyList()) }
+        )
+
+        assertEquals(listOf(sampleBookDetails.id to null), sync.shelved)
+    }
+
+    @Test
+    fun `leaves the synced shelf alone when it matches, or when Bookmeter's is unknown`() {
+        val matching = FakeReadingSync(storedShelves = mapOf(sampleBookDetails.id to BookShelf.READ))
+        BookDetailsViewModel(
+            bookId = sampleBookDetails.id,
+            session = FakeSession(),
+            sync = matching,
+            fetchDetails = { sampleBookDetails.copy(shelves = listOf(BookShelf.STACKED, BookShelf.READ)) }
+        )
+        val unknown = FakeReadingSync(storedShelves = mapOf(sampleBookDetails.id to BookShelf.READING))
+        BookDetailsViewModel(
+            bookId = sampleBookDetails.id,
+            session = FakeSession(),
+            sync = unknown,
+            fetchDetails = { sampleBookDetails.copy(shelves = null) }
+        )
+
+        assertTrue(matching.shelved.isEmpty())
+        assertTrue(unknown.shelved.isEmpty())
     }
 
     @Test
@@ -272,7 +322,7 @@ class BookDetailsViewModelTest {
 
     @Test
     fun `a failed move syncs the shelf the book is really on`() {
-        val sync = FakeReadingSync()
+        val sync = FakeReadingSync(storedShelves = mapOf(sampleBookDetails.id to BookShelf.READ))
         val viewModel = BookDetailsViewModel(
             bookId = sampleBookDetails.id,
             session = FakeSession(),

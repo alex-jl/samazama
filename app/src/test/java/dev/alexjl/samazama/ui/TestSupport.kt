@@ -33,7 +33,8 @@ class FakeReadingSync(
     override var loggedIn: Boolean = true,
     pagesRead: Int? = null,
     var failLog: Boolean = false,
-    progress: ReadingProgress? = pagesRead?.let { ReadingProgress(ProgressUnit.PAGES, it, 400) }
+    progress: ReadingProgress? = pagesRead?.let { ReadingProgress(ProgressUnit.PAGES, it, 400) },
+    private val storedShelves: Map<Int, BookShelf> = emptyMap()
 ) : ReadingSync {
     val serverProgress = MutableStateFlow(progress)
     val logged = mutableListOf<Triple<Int, Int, Int>>()
@@ -55,7 +56,10 @@ class FakeReadingSync(
 
     override fun statuses(bookIds: List<Int>): Flow<Map<Int, ReadingStatus>> =
         serverProgress.map { progress ->
-            bookIds.associateWith { ReadingStatus(progress, shelved.lastOrNull { s -> s.first == it }?.second) }
+            bookIds.associateWith { id ->
+                val last = shelved.lastOrNull { it.first == id }
+                ReadingStatus(progress, if (last != null) last.second else storedShelves[id])
+            }
         }
 }
 

@@ -121,7 +121,7 @@ private fun ShelfSection(
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier) {
-        ShelfHeader(shelf = shelf, count = page?.getOrNull()?.totalCount)
+        ShelfHeader(shelf = shelf, count = page?.getOrNull()?.totalCount, onClick = onShelfClick)
         when {
             page == null -> CoverSkeletons(loading = true)
             page.isFailure -> ShelfMessage(
@@ -147,11 +147,18 @@ private fun ShelfSection(
 }
 
 @Composable
-private fun ShelfHeader(shelf: BookShelf, count: Int?, modifier: Modifier = Modifier) {
+private fun ShelfHeader(
+    shelf: BookShelf,
+    count: Int?,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
+) {
     Row(
         modifier = modifier
+            .padding(top = 10.dp)
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 10.dp)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp)
             .semantics(mergeDescendants = true) { heading() },
         verticalAlignment = Alignment.CenterVertically
     ) {

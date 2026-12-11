@@ -15,6 +15,7 @@ import dev.alexjl.samazama.data.BookDetails
 import dev.alexjl.samazama.data.BookReview
 import dev.alexjl.samazama.data.BookReviewPage
 import dev.alexjl.samazama.data.BookShelf
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -42,7 +43,10 @@ class BookDetailsViewModel(
         viewModelScope,
         TAG,
         "Failed to load book",
-        onLoaded = { reviews.reset(it.reviews) }
+        onLoaded = {
+            reviews.reset(it.reviews)
+            syncShelfIfChanged(it)
+        }
     ) {
         fetchDetails(bookId)
     }
@@ -131,12 +135,28 @@ class BookDetailsViewModel(
     private suspend fun showShelves(shelves: List<BookShelf>) {
         details.update { it.copy(shelves = shelves) }
         if (sync.loggedIn) {
-            val aliasIds = details.result?.getOrNull()?.editions.orEmpty().map { it.id }.filter { it != bookId }
             loadResult(TAG, "Failed to sync the shelf") {
-                sync.setShelf(bookId, shelves.firstOrNull(), aliasIds)
+                sync.setShelf(bookId, shelves.firstOrNull(), aliasIds(details.result?.getOrNull()))
             }
         }
     }
+
+    private fun syncShelfIfChanged(loaded: BookDetails) {
+        val shelves = loaded.shelves ?: return
+        if (!sync.loggedIn) return
+        viewModelScope.launch {
+            val statuses = sync.statuses(listOf(bookId)).firstOrNull() ?: return@launch
+            val syncedShelf = statuses[bookId]?.shelf
+            val matches = if (syncedShelf == null) shelves.isEmpty() else syncedShelf in shelves
+            if (matches || movingToShelf != null) return@launch
+            loadResult(TAG, "Failed to sync the shelf seen on Bookmeter") {
+                sync.setShelf(bookId, shelves.firstOrNull(), aliasIds(loaded))
+            }
+        }
+    }
+
+    private fun aliasIds(loaded: BookDetails?): List<Int> =
+        loaded?.editions.orEmpty().map { it.id }.filter { it != bookId }
 
     private suspend fun fetchCurrentShelves(): List<BookShelf>? {
         val userId = session.profile?.id ?: return null
