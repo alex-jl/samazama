@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -49,6 +50,7 @@ import dev.alexjl.samazama.data.UserProfile
 import dev.alexjl.samazama.data.sampleBooks
 import dev.alexjl.samazama.data.sampleUserProfile
 import dev.alexjl.samazama.ui.icons.search
+import dev.alexjl.samazama.ui.theme.SerifFontFamily
 import java.text.NumberFormat
 
 @Composable
@@ -250,7 +252,11 @@ private fun ShelfButtons(
     } else {
         null
     }
-    val countStyle = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum")
+    val countStyle = MaterialTheme.typography.titleMedium.copy(
+        fontFamily = SerifFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontFeatureSettings = "tnum"
+    )
     Column(
         modifier = modifier
             .fillMaxWidth()

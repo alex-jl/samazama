@@ -173,6 +173,7 @@ private fun RankBadge(rank: Int, modifier: Modifier = Modifier) {
         Text(
             text = rank.toString(),
             color = MaterialTheme.colorScheme.inverseOnSurface,
+            fontFamily = SerifFontFamily,
             fontWeight = FontWeight.Bold,
             style = labelSmall.copy(
                 fontFeatureSettings = "tnum",
