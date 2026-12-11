@@ -34,6 +34,7 @@ internal fun PagedBookList(
     onLoadMore: () -> Unit,
     modifier: Modifier = Modifier,
     showShelfBadges: Boolean = true,
+    showProgress: Boolean = false,
     grid: Boolean = false
 ) {
     Column(modifier = modifier.fillMaxSize()) {
@@ -59,6 +60,7 @@ internal fun PagedBookList(
                 onBookClick = onBookClick,
                 modifier = Modifier.weight(1f),
                 showShelfBadges = showShelfBadges,
+                showProgress = showProgress,
                 grid = grid,
                 footer = {
                     BookListFooter(books = books, totalCount = totalCount, onLoadMore = onLoadMore)

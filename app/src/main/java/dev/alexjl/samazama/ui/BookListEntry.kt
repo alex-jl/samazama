@@ -69,7 +69,8 @@ fun BookListEntry(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     displayIndex: Int? = null,
-    status: ReadingStatus? = null
+    status: ReadingStatus? = null,
+    progress: ReadingStatus? = null
 ) {
     Column(
         modifier = modifier.clickable(
@@ -112,6 +113,9 @@ fun BookListEntry(
                 Spacer(modifier = Modifier.weight(1f))
                 if (book.registrationCount != null) {
                     RegistrationCount(count = book.registrationCount)
+                }
+                if (progress != null) {
+                    BookProgressBar(status = progress, modifier = Modifier.padding(top = 4.dp))
                 }
             }
             Icon(

@@ -30,7 +30,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -54,9 +59,11 @@ import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.sampleBooks
 import dev.alexjl.samazama.ui.icons.chevron_right
 import dev.alexjl.samazama.ui.theme.SerifFontFamily
+import kotlinx.coroutines.delay
 import java.text.NumberFormat
 
 private const val SHELF_PREVIEW_SIZE = 5
+private const val SYNC_ORDER_WAIT_MS = 2_000L
 private val HomeCoverWidth = 96.dp
 private val HomeCoverHeight = 144.dp
 private val HomeCoverShape = RoundedCornerShape(4.dp)
@@ -130,15 +137,18 @@ private fun ShelfSection(
                 onAction = onRetry
             )
             else -> {
-                val books = page.getOrThrow().books.take(SHELF_PREVIEW_SIZE)
-                if (books.isEmpty()) {
-                    ShelfMessage(message = stringResource(R.string.no_books_on_shelf))
-                } else {
-                    ShelfCarousel(
-                        books = books,
+                val pageBooks = page.getOrThrow().books
+                when {
+                    pageBooks.isEmpty() -> ShelfMessage(message = stringResource(R.string.no_books_on_shelf))
+                    shelf == BookShelf.READING -> RecentlyReadCarousel(
+                        pageBooks = pageBooks,
                         onBookClick = onBookClick,
-                        onShowMore = onShelfClick,
-                        showProgress = shelf == BookShelf.READING
+                        onShowMore = onShelfClick
+                    )
+                    else -> ShelfCarousel(
+                        books = pageBooks.take(SHELF_PREVIEW_SIZE),
+                        onBookClick = onBookClick,
+                        onShowMore = onShelfClick
                     )
                 }
             }
@@ -191,15 +201,43 @@ private fun ShelfHeader(
 }
 
 @Composable
+private fun RecentlyReadCarousel(pageBooks: List<Book>, onBookClick: (Int) -> Unit, onShowMore: () -> Unit) {
+    val statuses = rememberReadingStatuses(remember(pageBooks) { pageBooks.map { it.id } })
+    val synced = statuses != null && pageBooks.none { statuses(it.id).loading }
+    var timedOut by remember(pageBooks) { mutableStateOf(false) }
+    LaunchedEffect(pageBooks) {
+        delay(SYNC_ORDER_WAIT_MS)
+        timedOut = true
+    }
+    // Waits for the synced order rather than showing Bookmeter's and then reordering, and
+    // keeps the last order on screen while a refresh looks the books up again.
+    val ordered = when {
+        statuses != null && synced -> pageBooks.sortedByDescending { statuses(it.id).lastReadAt ?: Long.MIN_VALUE }
+        statuses == null || timedOut -> pageBooks
+        else -> null
+    }?.take(SHELF_PREVIEW_SIZE)
+    var lastOrdered by remember { mutableStateOf<List<Book>?>(null) }
+    SideEffect { if (ordered != null) lastOrdered = ordered }
+    val shown = ordered ?: lastOrdered
+    if (shown == null) {
+        CoverSkeletons(loading = true)
+    } else {
+        ShelfCarousel(
+            books = shown,
+            onBookClick = onBookClick,
+            onShowMore = onShowMore,
+            progress = statuses ?: { ReadingStatus() }
+        )
+    }
+}
+
+@Composable
 private fun ShelfCarousel(
     books: List<Book>,
     onBookClick: (Int) -> Unit,
     onShowMore: () -> Unit,
-    showProgress: Boolean = false
+    progress: ((Int) -> ReadingStatus)? = null
 ) {
-    val statuses = rememberReadingStatuses(remember(books, showProgress) {
-        if (showProgress) books.map { it.id } else emptyList()
-    })
     LazyRow(
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -207,6 +245,7 @@ private fun ShelfCarousel(
         items(books, key = { it.id }) { book ->
             Column(
                 modifier = Modifier
+                    .animateItem()
                     .width(HomeCoverWidth)
                     .clip(HomeCoverShape)
                     .clickable(
@@ -215,14 +254,8 @@ private fun ShelfCarousel(
                     )
             ) {
                 BookCover(book = book, modifier = Modifier.size(width = HomeCoverWidth, height = HomeCoverHeight))
-                if (showProgress) {
-                    val status = statuses?.invoke(book.id)
-                    ReadingProgressBar(
-                        fraction = status?.progress?.fraction ?: 0f,
-                        completed = false,
-                        modifier = Modifier.padding(top = 2.dp),
-                        loading = status?.loading == true
-                    )
+                if (progress != null) {
+                    BookProgressBar(status = progress(book.id), modifier = Modifier.padding(top = 2.dp))
                 }
             }
         }

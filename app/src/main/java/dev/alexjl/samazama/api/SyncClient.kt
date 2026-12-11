@@ -110,9 +110,11 @@ fun SyncedShelf.toBookShelf() = when (this) {
 data class SyncedBook(
     @SerialName("bookmeterId") private val bookmeterIdValue: Double,
     val progress: SyncedProgress? = null,
-    val shelf: SyncedShelf? = null
+    val shelf: SyncedShelf? = null,
+    @SerialName("lastReadAt") private val lastReadAtValue: Double? = null
 ) {
     val bookmeterId: Int get() = bookmeterIdValue.toInt()
+    val lastReadAt: Long? get() = lastReadAtValue?.toLong()
 }
 
 suspend fun ConvexClient.startGoogleSignIn(): GoogleSignIn =

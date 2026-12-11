@@ -178,7 +178,11 @@ object SyncStore : ReadingSync {
             .filter { it.isSuccess }
             .map { result ->
                 result.getOrThrow().associate { book ->
-                    book.bookmeterId to ReadingStatus(book.progress?.toReadingProgress(), book.shelf?.toBookShelf())
+                    book.bookmeterId to ReadingStatus(
+                        progress = book.progress?.toReadingProgress(),
+                        shelf = book.shelf?.toBookShelf(),
+                        lastReadAt = book.lastReadAt
+                    )
                 }
             }
             .catch { Log.e(TAG, "Reading status subscription failed: ${it.message}") }

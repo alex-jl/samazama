@@ -37,6 +37,7 @@ fun BookShelfScreen(
             onLoadMore = viewModel.more::loadMore,
             onRetry = viewModel.books::load,
             showShelfBadges = !viewModel.isOwnShelf,
+            showProgress = viewModel.isOwnShelf && viewModel.shelf == BookShelf.READING,
             grid = grid
         )
     }
@@ -51,6 +52,7 @@ private fun BookShelfContent(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     showShelfBadges: Boolean = true,
+    showProgress: Boolean = false,
     grid: Boolean = false
 ) {
     Box(modifier = modifier.fillMaxSize()) {
@@ -65,6 +67,7 @@ private fun BookShelfContent(
                         onBookClick = onBookClick,
                         onLoadMore = onLoadMore,
                         showShelfBadges = showShelfBadges,
+                        showProgress = showProgress,
                         grid = grid
                     )
                 },

@@ -38,7 +38,8 @@ import kotlin.math.roundToInt
 data class ReadingStatus(
     val progress: ReadingProgress? = null,
     val shelf: BookShelf? = null,
-    val loading: Boolean = false
+    val loading: Boolean = false,
+    val lastReadAt: Long? = null
 )
 
 private val LoadingStatus = ReadingStatus(loading = true)
@@ -104,6 +105,16 @@ private fun animateProgressLook(
         else -> stringResource(R.string.percent_read, (target * 100).roundToInt())
     }
     return ProgressLook(shown::value, animatedColor, animatedTrackColor, description)
+}
+
+@Composable
+internal fun BookProgressBar(status: ReadingStatus, modifier: Modifier = Modifier) {
+    ReadingProgressBar(
+        fraction = status.progress?.fraction ?: 0f,
+        completed = false,
+        modifier = modifier,
+        loading = status.loading
+    )
 }
 
 @Composable

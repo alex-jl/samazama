@@ -3,6 +3,8 @@ package dev.alexjl.samazama.ui
 import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,12 +46,15 @@ fun BookList(
     modifier: Modifier = Modifier,
     numbered: Boolean = false,
     showShelfBadges: Boolean = true,
+    showProgress: Boolean = false,
     grid: Boolean = false,
     footer: (@Composable () -> Unit)? = null
 ) {
-    val bookIds = remember(books, showShelfBadges) { if (showShelfBadges) books.map { it.id } else emptyList() }
+    val lookUp = showShelfBadges || showProgress
+    val bookIds = remember(books, lookUp) { if (lookUp) books.map { it.id } else emptyList() }
     val statuses = rememberReadingStatuses(bookIds)
     val status = { book: Book -> if (showShelfBadges) statuses?.invoke(book.id) else null }
+    val progress = { book: Book -> if (showProgress) statuses?.invoke(book.id) ?: ReadingStatus() else null }
     if (grid) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(GRID_COLUMNS),
@@ -59,18 +64,22 @@ fun BookList(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             gridItemsIndexed(items = books) { i, book ->
-                BookCover(
-                    book = book,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(COVER_ASPECT_RATIO)
-                        .clickable(
-                            onClickLabel = stringResource(R.string.view_book),
-                            onClick = { onBookClick(book) }
-                        ),
-                    displayIndex = if (numbered) i + 1 else null,
-                    status = status(book)
-                )
+                Column(
+                    modifier = Modifier.clickable(
+                        onClickLabel = stringResource(R.string.view_book),
+                        onClick = { onBookClick(book) }
+                    )
+                ) {
+                    BookCover(
+                        book = book,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(COVER_ASPECT_RATIO),
+                        displayIndex = if (numbered) i + 1 else null,
+                        status = status(book)
+                    )
+                    progress(book)?.let { BookProgressBar(status = it, modifier = Modifier.padding(top = 2.dp)) }
+                }
             }
             if (footer != null) {
                 item(span = { GridItemSpan(maxLineSpan) }) { footer() }
@@ -83,7 +92,8 @@ fun BookList(
                     book = book,
                     onClick = { onBookClick(book) },
                     displayIndex = if (numbered) i + 1 else null,
-                    status = status(book)
+                    status = status(book),
+                    progress = progress(book)
                 )
             }
             if (footer != null) {
