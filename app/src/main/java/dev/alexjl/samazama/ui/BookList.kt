@@ -2,6 +2,7 @@ package dev.alexjl.samazama.ui
 
 import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -26,7 +27,8 @@ fun BookList(
     onBookClick: (Book) -> Unit,
     modifier: Modifier = Modifier,
     numbered: Boolean = false,
-    shelf: BookShelf? = null
+    shelf: BookShelf? = null,
+    footer: LazyListScope.() -> Unit = {}
 ) {
     val statuses = rememberReadingStatuses(remember(books) { books.map { it.id } })
     LazyColumn(modifier = modifier) {
@@ -38,6 +40,7 @@ fun BookList(
                 status = statuses?.invoke(book.id)?.withShelf(shelf)
             )
         }
+        footer()
     }
 }
 

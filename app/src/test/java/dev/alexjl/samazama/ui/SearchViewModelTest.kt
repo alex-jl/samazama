@@ -30,13 +30,35 @@ class SearchViewModelTest {
 
     @Test
     fun `searches for the trimmed query from the first page`() {
-        val viewModel = SearchViewModel(SavedStateHandle(mapOf("page" to 4)), search)
+        val viewModel = SearchViewModel(SavedStateHandle(), search)
 
         viewModel.updateQuery("  十角館  ")
         viewModel.search()
 
         assertEquals(listOf("十角館" to 1), requests)
-        assertEquals(1, viewModel.results.result?.getOrNull()?.page)
+        assertEquals(sampleBooks, viewModel.books.state.items)
+    }
+
+    @Test
+    fun `shows more results from the next page`() {
+        val viewModel = SearchViewModel(SavedStateHandle(mapOf("keyword" to "辻村")), search)
+
+        viewModel.books.loadMore()
+
+        assertEquals(listOf("辻村" to 1, "辻村" to 2), requests)
+        assertTrue(viewModel.books.state.hasMore)
+    }
+
+    @Test
+    fun `clearing forgets the query and the search`() {
+        val savedState = SavedStateHandle(mapOf("query" to "辻村", "keyword" to "辻村"))
+        val viewModel = SearchViewModel(savedState, search)
+
+        viewModel.clear()
+
+        assertEquals("", viewModel.query)
+        assertNull(viewModel.keyword)
+        assertNull(savedState.get<String>("keyword"))
     }
 
     @Test
@@ -51,8 +73,8 @@ class SearchViewModelTest {
 
     @Test
     fun `resumes the last search after the process is restored`() {
-        SearchViewModel(SavedStateHandle(mapOf("keyword" to "辻村", "page" to 3)), search)
+        SearchViewModel(SavedStateHandle(mapOf("keyword" to "辻村")), search)
 
-        assertEquals(listOf("辻村" to 3), requests)
+        assertEquals(listOf("辻村" to 1), requests)
     }
 }

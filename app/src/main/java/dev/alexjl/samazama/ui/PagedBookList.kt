@@ -1,6 +1,6 @@
 package dev.alexjl.samazama.ui
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,42 +9,35 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.alexjl.samazama.R
 import dev.alexjl.samazama.data.Book
-import dev.alexjl.samazama.data.BookPage
 import dev.alexjl.samazama.data.BookShelf
-
-private const val VISIBLE_PAGE_NUMBERS = 5
 
 @Composable
 internal fun PagedBookList(
-    results: BookPage,
+    books: MoreItems<Book>,
+    totalCount: Int,
     emptyMessage: String,
     onBookClick: (Book) -> Unit,
-    onPageChange: (Int) -> Unit,
+    onLoadMore: () -> Unit,
     modifier: Modifier = Modifier,
     shelf: BookShelf? = null
 ) {
     Column(modifier = modifier.fillMaxSize()) {
-        if (results.books.isEmpty()) {
+        if (books.items.isEmpty()) {
             // Scrollable so that pull-to-refresh still works.
             LazyColumn(
                 modifier = Modifier
@@ -62,110 +55,70 @@ internal fun PagedBookList(
             }
         } else {
             BookList(
-                books = results.books,
+                books = books.items,
                 onBookClick = onBookClick,
                 modifier = Modifier.weight(1f),
-                shelf = shelf
-            )
-        }
-        val paged = results.pageCount > 1 || results.page > 1
-        if (results.books.isNotEmpty() || paged) {
-            HorizontalDivider()
-        }
-        if (results.books.isNotEmpty()) {
-            BookCountSummary(
-                results = results,
-                modifier = Modifier.padding(top = 8.dp, bottom = if (paged) 0.dp else 8.dp)
-            )
-        }
-        if (paged) {
-            PageControls(results.page, results.pageCount, onPageChange)
-        }
-    }
-}
-
-@Composable
-private fun BookCountSummary(results: BookPage, modifier: Modifier = Modifier) {
-    val total = results.totalCount
-    val text = if (results.pageCount > 1) {
-        val first = if (results.hasNextPage) {
-            (results.page - 1) * results.books.size + 1
-        } else {
-            total - results.books.size + 1
-        }
-        pluralStringResource(
-            R.plurals.book_range,
-            total,
-            first,
-            first + results.books.size - 1,
-            total
-        )
-    } else {
-        pluralStringResource(R.plurals.book_count, total, total)
-    }
-    Text(
-        text = text,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.bodySmall,
-        textAlign = TextAlign.Center
-    )
-}
-
-@Composable
-private fun PageControls(
-    page: Int,
-    pageCount: Int,
-    onPageChange: (Int) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val first = (page - VISIBLE_PAGE_NUMBERS / 2)
-        .coerceAtMost(pageCount - VISIBLE_PAGE_NUMBERS + 1)
-        .coerceAtLeast(1)
-    val last = (first + VISIBLE_PAGE_NUMBERS - 1).coerceAtMost(pageCount)
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(
-            onClick = { onPageChange(page - 1) },
-            modifier = Modifier.size(40.dp),
-            enabled = page > 1
-        ) {
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                stringResource(R.string.previous_page)
-            )
-        }
-        for (number in first..last) {
-            val description = stringResource(R.string.page_indicator, number, pageCount)
-            val pageModifier = Modifier
-                .size(40.dp)
-                .semantics { contentDescription = description }
-            if (number == page) {
-                FilledTonalIconButton(onClick = {}, modifier = pageModifier) {
-                    Text(number.toString())
+                shelf = shelf,
+                footer = {
+                    item {
+                        BookListFooter(books = books, totalCount = totalCount, onLoadMore = onLoadMore)
+                    }
                 }
-            } else {
-                IconButton(onClick = { onPageChange(number) }, modifier = pageModifier) {
-                    Text(number.toString())
+            )
+        }
+    }
+}
+
+@Composable
+private fun BookListFooter(books: MoreItems<Book>, totalCount: Int, onLoadMore: () -> Unit) {
+    val shown = books.items.size
+    val summary = if (books.hasMore) {
+        pluralStringResource(R.plurals.books_shown, totalCount, 1, shown, totalCount)
+    } else {
+        pluralStringResource(R.plurals.all_books_shown, shown, shown)
+    }
+    val style = MaterialTheme.typography.bodySmall
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        if (books.failed && !books.loading) {
+            Text(
+                text = stringResource(R.string.failed_to_load_more),
+                color = MaterialTheme.colorScheme.error,
+                style = style
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = summary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = style,
+                textAlign = TextAlign.Center
+            )
+            if (books.hasMore) {
+                Text(
+                    text = " · ",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = style
+                )
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(R.string.show_more),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clickable(enabled = !books.loading, role = Role.Button, onClick = onLoadMore)
+                            .alpha(if (books.loading) 0f else 1f),
+                        color = MaterialTheme.colorScheme.primary,
+                        style = style
+                    )
+                    if (books.loading) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    }
                 }
             }
-        }
-        IconButton(
-            onClick = { onPageChange(page + 1) },
-            modifier = Modifier.size(40.dp),
-            enabled = page < pageCount
-        ) {
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                stringResource(R.string.next_page)
-            )
         }
     }
 }

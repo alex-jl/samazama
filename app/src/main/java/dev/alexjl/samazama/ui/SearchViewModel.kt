@@ -7,6 +7,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.alexjl.samazama.api.searchBooks
+import dev.alexjl.samazama.data.Book
 import dev.alexjl.samazama.data.BookPage
 
 class SearchViewModel(
@@ -18,10 +19,12 @@ class SearchViewModel(
     var keyword by mutableStateOf(savedState.get<String>(KEYWORD_KEY))
         private set
 
-    private var page = savedState.get<Int>(PAGE_KEY) ?: 1
+    val books = MoreLoader<Book, BookPage>(viewModelScope, TAG, "Failed to search", key = { it.id }) { last ->
+        search(checkNotNull(keyword), last.page + 1)
+    }
 
-    val results = Loadable(viewModelScope, "SearchViewModel", "Failed to search") {
-        search(checkNotNull(keyword), page)
+    val results = Loadable(viewModelScope, TAG, "Failed to search", onLoaded = books::reset) {
+        search(checkNotNull(keyword), 1)
     }
 
     init {
@@ -37,18 +40,19 @@ class SearchViewModel(
         if (query.isBlank()) return
         keyword = query.trim()
         savedState[KEYWORD_KEY] = keyword
-        goToPage(1)
-    }
-
-    fun goToPage(page: Int) {
-        this.page = page
-        savedState[PAGE_KEY] = page
         results.load()
     }
 
+    fun clear() {
+        updateQuery("")
+        keyword = null
+        savedState.remove<String>(KEYWORD_KEY)
+        results.cancel()
+    }
+
     private companion object {
+        const val TAG = "SearchViewModel"
         const val QUERY_KEY = "query"
         const val KEYWORD_KEY = "keyword"
-        const val PAGE_KEY = "page"
     }
 }

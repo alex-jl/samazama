@@ -4,29 +4,32 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -41,17 +44,9 @@ import dev.alexjl.samazama.ui.icons.search
 fun SearchScreen(
     viewModel: SearchViewModel,
     onBookClick: (Book) -> Unit,
-    modifier: Modifier = Modifier,
-    focusSearchField: Boolean = false,
-    onSearchFieldFocused: () -> Unit = {}
+    modifier: Modifier = Modifier
 ) {
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(focusSearchField) {
-        if (focusSearchField) {
-            focusRequester.requestFocus()
-            onSearchFieldFocused()
-        }
-    }
 
     AppScreen(
         title = "",
@@ -63,6 +58,11 @@ fun SearchScreen(
                 query = viewModel.query,
                 onQueryChange = viewModel::updateQuery,
                 onSearch = viewModel::search,
+                onClear = {
+                    viewModel.clear()
+                    focusRequester.requestFocus()
+                },
+                clearable = viewModel.query.isNotEmpty() || viewModel.keyword != null,
                 modifier = Modifier.focusRequester(focusRequester)
             )
         }
@@ -70,8 +70,9 @@ fun SearchScreen(
         SearchContent(
             hasSearched = viewModel.keyword != null,
             results = viewModel.results.result,
+            books = viewModel.books.state,
             onBookClick = onBookClick,
-            onPageChange = viewModel::goToPage,
+            onLoadMore = viewModel.books::loadMore,
             onRetry = viewModel.results::load
         )
     }
@@ -82,25 +83,29 @@ fun SearchField(
     query: String,
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
+    onClear: () -> Unit,
+    clearable: Boolean,
     modifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val colors = TextFieldDefaults.colors(
+        focusedIndicatorColor = Color.Transparent,
+        unfocusedIndicatorColor = Color.Transparent,
+        disabledIndicatorColor = Color.Transparent
+    )
 
-    TextField(
+    BasicTextField(
         value = query,
         onValueChange = onQueryChange,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        placeholder = { Text(stringResource(R.string.search_hint)) },
-        leadingIcon = { Icon(search, contentDescription = null) },
-        trailingIcon = {
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onQueryChange("") }) {
-                    Icon(close, stringResource(R.string.clear))
-                }
-            }
-        },
+            .padding(horizontal = 16.dp)
+            .height(48.dp),
+        textStyle = MaterialTheme.typography.bodyLarge.copy(
+            color = MaterialTheme.colorScheme.onSurface
+        ),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(
             onSearch = {
@@ -109,13 +114,29 @@ fun SearchField(
             }
         ),
         singleLine = true,
-        shape = CircleShape,
-        colors = TextFieldDefaults.colors(
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-            disabledIndicatorColor = Color.Transparent
+        interactionSource = interactionSource
+    ) { innerTextField ->
+        TextFieldDefaults.DecorationBox(
+            value = query,
+            innerTextField = innerTextField,
+            enabled = true,
+            singleLine = true,
+            visualTransformation = VisualTransformation.None,
+            interactionSource = interactionSource,
+            placeholder = { Text(stringResource(R.string.search_hint)) },
+            leadingIcon = { Icon(search, contentDescription = null) },
+            trailingIcon = {
+                if (clearable) {
+                    IconButton(onClick = onClear) {
+                        Icon(close, stringResource(R.string.clear))
+                    }
+                }
+            },
+            shape = CircleShape,
+            colors = colors,
+            contentPadding = TextFieldDefaults.contentPaddingWithoutLabel(top = 0.dp, bottom = 0.dp)
         )
-    )
+    }
 }
 
 @Composable
@@ -147,8 +168,9 @@ private fun SearchPrompt(modifier: Modifier = Modifier) {
 private fun SearchContent(
     hasSearched: Boolean,
     results: Result<BookPage>?,
+    books: MoreItems<Book>,
     onBookClick: (Book) -> Unit,
-    onPageChange: (Int) -> Unit,
+    onLoadMore: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -159,10 +181,11 @@ private fun SearchContent(
             else -> results.fold(
                 onSuccess = {
                     PagedBookList(
-                        results = it,
+                        books = books,
+                        totalCount = it.totalCount,
                         emptyMessage = stringResource(R.string.no_results),
                         onBookClick = onBookClick,
-                        onPageChange = onPageChange
+                        onLoadMore = onLoadMore
                     )
                 },
                 onFailure = {
@@ -183,10 +206,11 @@ private fun SearchScreenPreview() {
         SearchContent(
             hasSearched = true,
             results = Result.success(
-                BookPage(books = sampleBooks, page = 2, pageCount = 3, totalCount = 51)
+                BookPage(books = sampleBooks, page = 1, pageCount = 3, totalCount = 51)
             ),
+            books = MoreItems(sampleBooks, hasMore = true),
             onBookClick = {},
-            onPageChange = {},
+            onLoadMore = {},
             onRetry = {}
         )
     }

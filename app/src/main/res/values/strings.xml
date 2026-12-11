@@ -56,9 +56,6 @@
     <string name="searching">Searching...</string>
     <string name="failed_to_search">Unable to load the search results.</string>
     <string name="no_results">No books found.</string>
-    <string name="page_indicator">Page %1$d of %2$d</string>
-    <string name="previous_page">Previous page</string>
-    <string name="next_page">Next page</string>
     <string name="loading_books">Loading books...</string>
     <string name="failed_to_load_books">Unable to load the books.</string>
     <string name="no_books_on_shelf">No books here yet.</string>
@@ -121,13 +118,13 @@
     <string name="spoiler_hidden">This review contains spoilers.</string>
     <string name="show_spoiler">Show</string>
     <string name="spoiler_label">Spoiler:</string>
-    <plurals name="book_count">
-        <item quantity="one">%,d book</item>
-        <item quantity="other">%,d books</item>
+    <plurals name="all_books_shown">
+        <item quantity="one">Showing %,d book</item>
+        <item quantity="other">Showing %,d books</item>
     </plurals>
-    <plurals name="book_range">
-        <item quantity="one">%1$,d–%2$,d of %3$,d book</item>
-        <item quantity="other">%1$,d–%2$,d of %3$,d books</item>
+    <plurals name="books_shown">
+        <item quantity="one">Showing %1$,d–%2$,d of %3$,d book</item>
+        <item quantity="other">Showing %1$,d–%2$,d of %3$,d books</item>
     </plurals>
     <plurals name="page_count">
         <item quantity="one">%,d page</item>

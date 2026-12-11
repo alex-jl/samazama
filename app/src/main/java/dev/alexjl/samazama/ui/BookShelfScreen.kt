@@ -27,8 +27,9 @@ fun BookShelfScreen(
     ) {
         BookShelfContent(
             books = viewModel.books.result,
+            more = viewModel.more.state,
             onBookClick = onBookClick,
-            onPageChange = viewModel::goToPage,
+            onLoadMore = viewModel.more::loadMore,
             onRetry = viewModel.books::load,
             ownShelf = viewModel.ownShelf
         )
@@ -38,8 +39,9 @@ fun BookShelfScreen(
 @Composable
 private fun BookShelfContent(
     books: Result<BookPage>?,
+    more: MoreItems<Book>,
     onBookClick: (Book) -> Unit,
-    onPageChange: (Int) -> Unit,
+    onLoadMore: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     ownShelf: BookShelf? = null
@@ -50,10 +52,11 @@ private fun BookShelfContent(
             else -> books.fold(
                 onSuccess = {
                     PagedBookList(
-                        results = it,
+                        books = more,
+                        totalCount = it.totalCount,
                         emptyMessage = stringResource(R.string.no_books_on_shelf),
                         onBookClick = onBookClick,
-                        onPageChange = onPageChange,
+                        onLoadMore = onLoadMore,
                         shelf = ownShelf
                     )
                 },
@@ -90,10 +93,11 @@ private fun BookShelfContentPreview() {
     BookPreviewTheme {
         BookShelfContent(
             books = Result.success(
-                BookPage(books = sampleBooks, page = 12, pageCount = 25, totalCount = 497)
+                BookPage(books = sampleBooks, page = 1, pageCount = 25, totalCount = 497)
             ),
+            more = MoreItems(sampleBooks, hasMore = true),
             onBookClick = {},
-            onPageChange = {},
+            onLoadMore = {},
             onRetry = {}
         )
     }

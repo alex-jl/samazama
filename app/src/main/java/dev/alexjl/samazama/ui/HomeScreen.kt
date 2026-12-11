@@ -20,8 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -49,7 +47,6 @@ import dev.alexjl.samazama.data.BookShelf
 import dev.alexjl.samazama.data.UserProfile
 import dev.alexjl.samazama.data.sampleBooks
 import dev.alexjl.samazama.data.sampleUserProfile
-import dev.alexjl.samazama.ui.icons.search
 import dev.alexjl.samazama.ui.theme.SerifFontFamily
 import java.text.NumberFormat
 
@@ -60,7 +57,6 @@ fun HomeScreen(
     onShelfClick: (BookShelf) -> Unit,
     onLogInClick: () -> Unit,
     onRetryProfile: () -> Unit,
-    onSearchClick: () -> Unit,
     modifier: Modifier = Modifier,
     latestReadBook: Result<BookWithProgress?>? = Result.success(null),
     lastReadBook: Result<BookWithProgress?>? = Result.success(null),
@@ -71,11 +67,6 @@ fun HomeScreen(
 ) = AppScreen(
     title = stringResource(R.string.my_books),
     modifier = modifier,
-    topBarActions = {
-        IconButton(onClick = onSearchClick) {
-            Icon(search, stringResource(R.string.search))
-        }
-    },
     refreshing = refreshing,
     onRefresh = onRefresh
 ) {
@@ -332,7 +323,6 @@ private fun HomeScreenPreview() {
             onShelfClick = {},
             onLogInClick = {},
             onRetryProfile = {},
-            onSearchClick = {},
             latestReadBook = Result.success(BookWithProgress(sampleBooks[0], ReadingProgress(ProgressUnit.PAGES, 280, 320), completed = true)),
             lastReadBook = Result.success(BookWithProgress(sampleBooks[1], ReadingProgress(ProgressUnit.PAGES, 130, 320))),
             wishPick = null
@@ -349,8 +339,7 @@ private fun LoadingHomeScreenPreview() {
             profile = null,
             onShelfClick = {},
             onLogInClick = {},
-            onRetryProfile = {},
-            onSearchClick = {}
+            onRetryProfile = {}
         )
     }
 }
@@ -364,8 +353,7 @@ private fun LoggedOutHomeScreenPreview() {
             profile = null,
             onShelfClick = {},
             onLogInClick = {},
-            onRetryProfile = {},
-            onSearchClick = {}
+            onRetryProfile = {}
         )
     }
 }

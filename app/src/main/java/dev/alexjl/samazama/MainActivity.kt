@@ -157,7 +157,6 @@ fun MyApp(
             launchSingleTop = true
         }
     }
-    var focusSearch by remember { mutableStateOf(false) }
     val openBook = { id: Int -> navController.navigate(BookRoute(id)) }
     val openAuthor = { name: String -> navController.navigate(AuthorRoute(name)) }
     val openShelf = { userId: Int, shelf: BookShelf ->
@@ -205,10 +204,6 @@ fun MyApp(
                     onRefresh = SessionStore::refresh,
                     onRetryProfile = SessionStore::reload,
                     onShelfClick = { shelf -> SessionStore.profile?.let { openShelf(it.id, shelf) } },
-                    onSearchClick = {
-                        focusSearch = true
-                        openTab(SearchRoute)
-                    },
                     latestReadBook = homeViewModel.latestReadBook,
                     lastReadBook = SyncStore.lastReadBook,
                     wishPick = homeViewModel.wishPick,
@@ -227,7 +222,7 @@ fun MyApp(
                 val route = entry.toRoute<BookShelfRoute>()
                 BookShelfScreen(
                     viewModel = viewModel {
-                        BookShelfViewModel(route.userId, route.shelf, createSavedStateHandle())
+                        BookShelfViewModel(route.userId, route.shelf)
                     },
                     onBookClick = { openBook(it.id) }
                 )
@@ -245,8 +240,6 @@ fun MyApp(
                     viewModel = viewModel(viewModelStoreOwner = checkNotNull(appScope)) {
                         SearchViewModel(createSavedStateHandle())
                     },
-                    focusSearchField = focusSearch,
-                    onSearchFieldFocused = { focusSearch = false },
                     onBookClick = { openBook(it.id) }
                 )
             }
