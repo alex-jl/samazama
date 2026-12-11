@@ -54,7 +54,8 @@ internal fun ReadingProgressPanel(
     state: PageLogState,
     totalPages: Int?,
     onLogPages: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    completed: Boolean = false
 ) {
     val progress = state.progress
     var showDialog by rememberSaveable { mutableStateOf(false) }
@@ -67,14 +68,14 @@ internal fun ReadingProgressPanel(
         val onLog = if (hasPages) ({ showDialog = true }) else null
         when {
             characters != null -> ProgressGauge(
-                value = characters.read,
+                value = if (completed) characters.total else characters.read,
                 total = characters.total,
                 totalText = pluralStringResource(R.plurals.of_total_characters, characters.total, characters.total),
                 emptyText = "",
                 description = pluralStringResource(
                     R.plurals.characters_read_of_total,
                     characters.total,
-                    characters.read,
+                    if (completed) characters.total else characters.read,
                     characters.total
                 ),
                 modifier = gaugeModifier,
@@ -82,7 +83,7 @@ internal fun ReadingProgressPanel(
                 onClick = onLog
             )
             totalPages != null && hasPages -> {
-                val pagesRead = progress?.pagesRead(totalPages) ?: 0
+                val pagesRead = if (completed) totalPages else progress?.pagesRead(totalPages) ?: 0
                 ProgressGauge(
                     value = pagesRead,
                     total = totalPages,
@@ -100,7 +101,8 @@ internal fun ReadingProgressPanel(
                 totalText = "",
                 emptyText = stringResource(R.string.no_page_count),
                 description = stringResource(R.string.no_page_count),
-                modifier = gaugeModifier
+                modifier = gaugeModifier,
+                full = completed
             )
         }
     }
@@ -125,10 +127,15 @@ private fun ProgressGauge(
     description: String,
     modifier: Modifier = Modifier,
     onClickLabel: String? = null,
-    onClick: (() -> Unit)? = null
+    onClick: (() -> Unit)? = null,
+    full: Boolean = false
 ) {
     val fraction by animateFloatAsState(
-        targetValue = if (value == null || total <= 0) 0f else (value.toFloat() / total).coerceIn(0f, 1f),
+        targetValue = when {
+            full -> 1f
+            value == null || total <= 0 -> 0f
+            else -> (value.toFloat() / total).coerceIn(0f, 1f)
+        },
         label = "gaugeProgress"
     )
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHighest

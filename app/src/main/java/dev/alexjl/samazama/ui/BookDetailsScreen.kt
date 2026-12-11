@@ -293,6 +293,7 @@ private fun BookDetailsContent(
                 ReadingProgressPanel(
                     state = pageLog,
                     totalPages = details.pageCount,
+                    completed = details.shelves.orEmpty().contains(BookShelf.READ),
                     onLogPages = onLogPages,
                     modifier = Modifier
                         .fillMaxWidth()
