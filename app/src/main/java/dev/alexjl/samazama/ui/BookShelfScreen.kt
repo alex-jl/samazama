@@ -87,7 +87,7 @@ internal val BookShelf.labelRes: Int
         BookShelf.WISH -> R.string.count_wish
     }
 
-private val BookShelf.titleRes: Int
+internal val BookShelf.titleRes: Int
     @StringRes get() = when (this) {
         BookShelf.READ -> R.string.completed_books
         BookShelf.READING -> R.string.in_progress_books

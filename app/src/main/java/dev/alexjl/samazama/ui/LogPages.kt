@@ -3,10 +3,8 @@ package dev.alexjl.samazama.ui
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -61,36 +59,14 @@ internal fun ReadingProgressPanel(
     val progress = state.progress
     var showDialog by rememberSaveable { mutableStateOf(false) }
 
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
-    ) {
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
         val characters = progress?.takeIf { it.unit == ProgressUnit.CHARACTERS && it.total > 0 }
-        val gaugeModifier = if (characters != null) Modifier.weight(1f) else Modifier.fillMaxWidth(0.5f)
-        if (totalPages != null && totalPages > 0) {
-            val pagesRead = progress?.pagesRead(totalPages) ?: 0
-            ProgressGauge(
-                value = pagesRead,
-                total = totalPages,
-                totalText = pluralStringResource(R.plurals.of_total_pages, totalPages, totalPages),
-                emptyText = "",
-                description = pluralStringResource(R.plurals.pages_read_of_total, totalPages, pagesRead, totalPages),
-                modifier = gaugeModifier,
-                onClickLabel = stringResource(R.string.log_pages),
-                onClick = { showDialog = true }
-            )
-        } else {
-            ProgressGauge(
-                value = null,
-                total = 0,
-                totalText = "",
-                emptyText = stringResource(R.string.no_page_count),
-                description = stringResource(R.string.no_page_count),
-                modifier = gaugeModifier
-            )
-        }
-        if (characters != null) {
-            ProgressGauge(
+        val hasPages = totalPages != null && totalPages > 0
+        val gaugeModifier = Modifier.fillMaxWidth(0.5f)
+        val logLabel = if (hasPages) stringResource(R.string.log_pages) else null
+        val onLog = if (hasPages) ({ showDialog = true }) else null
+        when {
+            characters != null -> ProgressGauge(
                 value = characters.read,
                 total = characters.total,
                 totalText = pluralStringResource(R.plurals.of_total_characters, characters.total, characters.total),
@@ -101,6 +77,29 @@ internal fun ReadingProgressPanel(
                     characters.read,
                     characters.total
                 ),
+                modifier = gaugeModifier,
+                onClickLabel = logLabel,
+                onClick = onLog
+            )
+            totalPages != null && hasPages -> {
+                val pagesRead = progress?.pagesRead(totalPages) ?: 0
+                ProgressGauge(
+                    value = pagesRead,
+                    total = totalPages,
+                    totalText = pluralStringResource(R.plurals.of_total_pages, totalPages, totalPages),
+                    emptyText = "",
+                    description = pluralStringResource(R.plurals.pages_read_of_total, totalPages, pagesRead, totalPages),
+                    modifier = gaugeModifier,
+                    onClickLabel = logLabel,
+                    onClick = onLog
+                )
+            }
+            else -> ProgressGauge(
+                value = null,
+                total = 0,
+                totalText = "",
+                emptyText = stringResource(R.string.no_page_count),
+                description = stringResource(R.string.no_page_count),
                 modifier = gaugeModifier
             )
         }

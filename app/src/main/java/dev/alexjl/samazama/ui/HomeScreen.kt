@@ -10,58 +10,68 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import dev.alexjl.samazama.R
-import dev.alexjl.samazama.api.ProgressUnit
+import dev.alexjl.samazama.data.Book
+import dev.alexjl.samazama.data.BookPage
 import dev.alexjl.samazama.data.BookShelf
-import dev.alexjl.samazama.data.UserProfile
 import dev.alexjl.samazama.data.sampleBooks
-import dev.alexjl.samazama.data.sampleUserProfile
+import dev.alexjl.samazama.ui.icons.chevron_right
 import dev.alexjl.samazama.ui.theme.SerifFontFamily
 import java.text.NumberFormat
+
+private const val SHELF_PREVIEW_SIZE = 5
+private val HomeCoverWidth = 96.dp
+private val HomeCoverHeight = 144.dp
+private val HomeCoverShape = RoundedCornerShape(4.dp)
+private val HomeShelfOrder = listOf(BookShelf.READ, BookShelf.READING, BookShelf.WISH, BookShelf.STACKED)
 
 @Composable
 fun HomeScreen(
     loggedIn: Result<Boolean>?,
-    profile: UserProfile?,
+    shelves: Map<BookShelf, Result<BookPage>?>,
     onShelfClick: (BookShelf) -> Unit,
+    onBookClick: (Int) -> Unit,
     onLogInClick: () -> Unit,
     onRetryProfile: () -> Unit,
+    onRetryShelf: (BookShelf) -> Unit,
     modifier: Modifier = Modifier,
-    latestReadBook: Result<BookWithProgress?>? = Result.success(null),
-    lastReadBook: Result<BookWithProgress?>? = Result.success(null),
-    wishPick: Result<BookWithProgress?>? = Result.success(null),
-    onBookClick: (Int) -> Unit = {},
     refreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null
 ) = AppScreen(
@@ -74,51 +84,62 @@ fun HomeScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
+            .padding(bottom = 16.dp)
     ) {
         when {
-            loggedIn == null -> {
-                val loadingLabel = stringResource(R.string.loading_profile)
-                ShelfButtons(
-                    profile = null,
-                    loading = true,
-                    modifier = Modifier.clearAndSetSemantics {
-                        contentDescription = loadingLabel
-                        progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
-                    }
-                )
-            }
+            loggedIn == null -> PlaceholderShelves(loading = true)
             loggedIn.isFailure -> ProfilePlaceholder(
                 message = stringResource(R.string.failed_to_load_profile),
                 actionLabel = stringResource(R.string.retry),
                 onAction = onRetryProfile
             )
-            profile != null -> ShelfButtons(
-                profile = profile,
-                onShelfClick = onShelfClick
-            )
+            loggedIn.getOrNull() == true -> HomeShelfOrder.forEach { shelf ->
+                ShelfSection(
+                    shelf = shelf,
+                    page = shelves[shelf],
+                    onShelfClick = { onShelfClick(shelf) },
+                    onBookClick = onBookClick,
+                    onRetry = { onRetryShelf(shelf) }
+                )
+            }
             else -> ProfilePlaceholder(
                 message = stringResource(R.string.log_in_prompt),
                 actionLabel = stringResource(R.string.log_in),
                 onAction = onLogInClick
             )
         }
-        val slots = listOf(latestReadBook, lastReadBook, wishPick)
-        if (slots.any { it == null || it.getOrNull() != null }) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                slots.forEach { slot ->
-                    if (slot == null) {
-                        HomeBookSkeleton(modifier = Modifier.weight(1f))
-                    } else {
-                        val entry = slot.getOrNull()
-                        HomeBookColumn(
-                            entry = entry,
-                            onClick = { entry?.let { onBookClick(it.book.id) } },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+    }
+}
+
+@Composable
+private fun ShelfSection(
+    shelf: BookShelf,
+    page: Result<BookPage>?,
+    onShelfClick: () -> Unit,
+    onBookClick: (Int) -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier) {
+        ShelfHeader(shelf = shelf, count = page?.getOrNull()?.totalCount)
+        when {
+            page == null -> CoverSkeletons(loading = true)
+            page.isFailure -> ShelfMessage(
+                message = stringResource(R.string.failed_to_load_books),
+                actionLabel = stringResource(R.string.retry),
+                onAction = onRetry
+            )
+            else -> {
+                val books = page.getOrThrow().books.take(SHELF_PREVIEW_SIZE)
+                if (books.isEmpty()) {
+                    ShelfMessage(message = stringResource(R.string.no_books_on_shelf))
+                } else {
+                    ShelfCarousel(
+                        books = books,
+                        onBookClick = onBookClick,
+                        onShowMore = onShelfClick,
+                        showProgress = shelf == BookShelf.READING
+                    )
                 }
             }
         }
@@ -126,69 +147,172 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HomeBookSkeleton(modifier: Modifier = Modifier) {
-    val alpha by rememberInfiniteTransition(label = "skeleton").animateFloat(
-        initialValue = 1f,
-        targetValue = 0.5f,
-        animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse),
-        label = "skeletonAlpha"
-    )
-    val loadingLabel = stringResource(R.string.loading_book)
-    Column(
+private fun ShelfHeader(shelf: BookShelf, count: Int?, modifier: Modifier = Modifier) {
+    Row(
         modifier = modifier
-            .graphicsLayer { this.alpha = alpha }
-            .clearAndSetSemantics {
-                contentDescription = loadingLabel
-                progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
-            }
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 10.dp)
+            .semantics(mergeDescendants = true) { heading() },
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
+        Icon(
+            imageVector = shelf.icon(selected = false),
+            contentDescription = null,
             modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(2f / 3f)
-                .clip(RoundedCornerShape(4.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(end = 8.dp)
+                .size(20.dp),
+            tint = MaterialTheme.colorScheme.primary
         )
-        LinearProgressIndicator(
-            progress = { 0f },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-            drawStopIndicator = {}
+        Text(
+            text = stringResource(shelf.titleRes),
+            modifier = Modifier.weight(1f),
+            fontFamily = SerifFontFamily,
+            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.titleMedium,
+            overflow = TextOverflow.Ellipsis,
+            maxLines = 1
         )
+        if (count != null) {
+            Text(
+                text = NumberFormat.getIntegerInstance().format(count),
+                modifier = Modifier.padding(start = 8.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
+            )
+        }
     }
 }
 
 @Composable
-private fun HomeBookColumn(
-    entry: BookWithProgress?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+private fun ShelfCarousel(
+    books: List<Book>,
+    onBookClick: (Int) -> Unit,
+    onShowMore: () -> Unit,
+    showProgress: Boolean = false
 ) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(4.dp))
-            .clickable(
-                enabled = entry != null,
-                onClickLabel = stringResource(R.string.view_book),
-                onClick = onClick
-            )
+    val statuses = rememberReadingStatuses(remember(books, showProgress) {
+        if (showProgress) books.map { it.id } else emptyList()
+    })
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        AsyncImage(
-            model = entry?.book?.imageUrl,
-            contentDescription = entry?.book?.title,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(2f / 3f)
-                .clip(RoundedCornerShape(4.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentScale = ContentScale.Crop
+        items(books, key = { it.id }) { book ->
+            Column(
+                modifier = Modifier
+                    .width(HomeCoverWidth)
+                    .clip(HomeCoverShape)
+                    .clickable(
+                        onClickLabel = stringResource(R.string.view_book),
+                        onClick = { onBookClick(book.id) }
+                    )
+            ) {
+                BookCover(book = book, modifier = Modifier.size(width = HomeCoverWidth, height = HomeCoverHeight))
+                if (showProgress) {
+                    val status = statuses?.invoke(book.id)
+                    ReadingProgressBar(
+                        fraction = status?.progress?.fraction ?: 0f,
+                        completed = false,
+                        modifier = Modifier.padding(top = 2.dp),
+                        loading = status?.loading == true
+                    )
+                }
+            }
+        }
+        item(key = "more") {
+            ShowMoreTile(onClick = onShowMore)
+        }
+    }
+}
+
+@Composable
+private fun ShowMoreTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier = modifier.height(HomeCoverHeight), contentAlignment = Alignment.Center) {
+        IconButton(onClick = onClick) {
+            Icon(
+                imageVector = chevron_right,
+                contentDescription = stringResource(R.string.show_more),
+                tint = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+}
+
+@Composable
+private fun CoverSkeletons(loading: Boolean, modifier: Modifier = Modifier) {
+    val alpha = if (loading) {
+        val pulse = rememberInfiniteTransition(label = "skeleton").animateFloat(
+            initialValue = 1f,
+            targetValue = 0.5f,
+            animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse),
+            label = "skeletonAlpha"
         )
-        ReadingProgressBar(
-            fraction = entry?.progress?.fraction ?: 0f,
-            completed = entry?.completed == true,
-            modifier = Modifier.padding(top = 2.dp)
+        pulse::value
+    } else {
+        { 1f }
+    }
+    val loadingLabel = stringResource(R.string.loading_books)
+    Row(
+        modifier = modifier
+            .padding(horizontal = 16.dp)
+            .graphicsLayer { this.alpha = alpha() }
+            .clearAndSetSemantics {
+                if (loading) {
+                    contentDescription = loadingLabel
+                    progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+                }
+            },
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        repeat(SHELF_PREVIEW_SIZE) {
+            Box(
+                modifier = Modifier
+                    .size(width = HomeCoverWidth, height = HomeCoverHeight)
+                    .clip(HomeCoverShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ShelfMessage(
+    message: String,
+    modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: () -> Unit = {}
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(HomeCoverHeight)
+            .padding(horizontal = 16.dp)
+            .clip(HomeCoverShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = message,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium
         )
+        if (actionLabel != null) {
+            TextButton(onClick = onAction, modifier = Modifier.padding(start = 4.dp)) {
+                Text(actionLabel)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaceholderShelves(loading: Boolean, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        HomeShelfOrder.forEach { shelf ->
+            ShelfHeader(shelf = shelf, count = null)
+            CoverSkeletons(loading = loading)
+        }
     }
 }
 
@@ -200,16 +324,10 @@ private fun ProfilePlaceholder(
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier) {
-        ShelfButtons(
-            profile = null,
-            modifier = Modifier
-                .alpha(0.38f)
-                .clearAndSetSemantics {}
-        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -222,84 +340,12 @@ private fun ProfilePlaceholder(
                 Text(actionLabel)
             }
         }
-    }
-}
-
-@Composable
-private fun ShelfButtons(
-    profile: UserProfile?,
-    modifier: Modifier = Modifier,
-    loading: Boolean = false,
-    onShelfClick: ((BookShelf) -> Unit)? = null
-) {
-    val skeletonAlpha: (() -> Float)? = if (loading) {
-        val pulse = rememberInfiniteTransition(label = "skeleton").animateFloat(
-            initialValue = 1f,
-            targetValue = 0.5f,
-            animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse),
-            label = "skeletonAlpha"
+        PlaceholderShelves(
+            loading = false,
+            modifier = Modifier
+                .alpha(0.38f)
+                .clearAndSetSemantics {}
         )
-        pulse::value
-    } else {
-        null
-    }
-    val countStyle = MaterialTheme.typography.titleMedium.copy(
-        fontFamily = SerifFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontFeatureSettings = "tnum"
-    )
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        listOf(
-            BookShelf.READ to profile?.readCount,
-            BookShelf.READING to profile?.readingCount,
-            BookShelf.STACKED to profile?.stackedCount,
-            BookShelf.WISH to profile?.wishCount,
-        ).chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                pair.forEach { (shelf, count) ->
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .then(
-                                if (onShelfClick != null) {
-                                    Modifier.clickable { onShelfClick(shelf) }
-                                } else {
-                                    Modifier
-                                }
-                            )
-                            .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(shelf.labelRes),
-                            modifier = Modifier.weight(1f),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyMedium,
-                            overflow = TextOverflow.Ellipsis,
-                            maxLines = 1
-                        )
-                        if (skeletonAlpha != null) {
-                            TextSkeleton(style = countStyle, width = 32.dp, alpha = skeletonAlpha)
-                        } else {
-                            Text(
-                                text = count?.let { NumberFormat.getIntegerInstance().format(it) } ?: "–",
-                                modifier = Modifier.padding(start = 8.dp),
-                                style = countStyle,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -313,47 +359,39 @@ internal fun SectionHeader(title: String, modifier: Modifier = Modifier) {
     )
 }
 
-@Preview(showBackground = true, widthDp = 320, heightDp = 640)
+@Preview(showBackground = true, widthDp = 360, heightDp = 800)
 @Composable
 private fun HomeScreenPreview() {
     BookPreviewTheme {
         HomeScreen(
             loggedIn = Result.success(true),
-            profile = sampleUserProfile,
+            shelves = mapOf(
+                BookShelf.READ to Result.success(BookPage(sampleBooks, totalCount = 497)),
+                BookShelf.READING to Result.success(BookPage(sampleBooks.take(1), totalCount = 1)),
+                BookShelf.STACKED to Result.success(BookPage()),
+                BookShelf.WISH to null
+            ),
             onShelfClick = {},
+            onBookClick = {},
             onLogInClick = {},
             onRetryProfile = {},
-            latestReadBook = Result.success(BookWithProgress(sampleBooks[0], ReadingProgress(ProgressUnit.PAGES, 280, 320), completed = true)),
-            lastReadBook = Result.success(BookWithProgress(sampleBooks[1], ReadingProgress(ProgressUnit.PAGES, 130, 320))),
-            wishPick = null
+            onRetryShelf = {}
         )
     }
 }
 
-@Preview(showBackground = true, widthDp = 320, heightDp = 480)
-@Composable
-private fun LoadingHomeScreenPreview() {
-    BookPreviewTheme {
-        HomeScreen(
-            loggedIn = null,
-            profile = null,
-            onShelfClick = {},
-            onLogInClick = {},
-            onRetryProfile = {}
-        )
-    }
-}
-
-@Preview(showBackground = true, widthDp = 320, heightDp = 480)
+@Preview(showBackground = true, widthDp = 360, heightDp = 640)
 @Composable
 private fun LoggedOutHomeScreenPreview() {
     BookPreviewTheme {
         HomeScreen(
             loggedIn = Result.success(false),
-            profile = null,
+            shelves = emptyMap(),
             onShelfClick = {},
+            onBookClick = {},
             onLogInClick = {},
-            onRetryProfile = {}
+            onRetryProfile = {},
+            onRetryShelf = {}
         )
     }
 }

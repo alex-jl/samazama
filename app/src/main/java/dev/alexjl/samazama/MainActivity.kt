@@ -205,16 +205,17 @@ fun MyApp(
                 val homeViewModel = viewModel { HomeViewModel() }
                 HomeScreen(
                     loggedIn = SessionStore.loggedIn,
-                    profile = SessionStore.profile,
-                    onLogInClick = { navController.navigate(LoginRoute) },
-                    refreshing = SessionStore.refreshing,
-                    onRefresh = SessionStore::refresh,
-                    onRetryProfile = SessionStore::reload,
+                    shelves = homeViewModel.shelves.mapValues { it.value.result },
                     onShelfClick = { shelf -> SessionStore.profile?.let { openShelf(it.id, shelf) } },
-                    latestReadBook = homeViewModel.latestReadBook,
-                    lastReadBook = SyncStore.lastReadBook,
-                    wishPick = homeViewModel.wishPick,
-                    onBookClick = openBook
+                    onBookClick = openBook,
+                    onLogInClick = { navController.navigate(LoginRoute) },
+                    onRetryProfile = SessionStore::reload,
+                    onRetryShelf = { homeViewModel.shelves.getValue(it).load() },
+                    refreshing = SessionStore.refreshing || homeViewModel.refreshing,
+                    onRefresh = {
+                        SessionStore.refresh()
+                        homeViewModel.refresh()
+                    }
                 )
             }
             composable<RankingsRoute> {
